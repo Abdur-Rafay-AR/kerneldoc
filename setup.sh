@@ -53,7 +53,7 @@ if command -v npm >/dev/null 2>&1; then
   npm --prefix "${SCRIPT_DIR}/vscode-extension" test
   echo "[OK] VSCode extension built! Open this folder in VSCode and press F5 to try it."
 else
-  echo "[INFO] Node.js not found — skipped VSCode extension build (Python CLI is ready)."
+  echo "[INFO] Node.js not found; skipped VSCode extension build (Python CLI is ready)."
 fi
 
 echo ""
