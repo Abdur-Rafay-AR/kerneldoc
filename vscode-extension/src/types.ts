@@ -46,6 +46,8 @@ export interface CheckOptions {
   bundledDir: string;
   pythonExecutable?: string;
   kernelPython?: string;
+  kernelName?: string;
+  kernelDisplayName?: string;
   notebookPath?: string;
   workspacePath?: string;
   demo?: boolean;

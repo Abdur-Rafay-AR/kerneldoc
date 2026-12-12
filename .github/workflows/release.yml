@@ -1,0 +1,109 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify tests and versions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check tag matches package versions
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: python {0}
+        run: |
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          tag_ver = os.environ["GITHUB_REF_NAME"].lstrip("v")
+          pyproject_txt = Path("pyproject.toml").read_text(encoding="utf-8")
+          init_txt = Path("src/kerneldoc/__init__.py").read_text(encoding="utf-8")
+          pkg_ver = json.loads(Path("vscode-extension/package.json").read_text(encoding="utf-8"))["version"]
+
+          py_ver = re.search(r'^version\s*=\s*"([^"]+)"', pyproject_txt, re.M).group(1)
+          init_ver = re.search(r'^__version__\s*=\s*"([^"]+)"', init_txt, re.M).group(1)
+
+          assert py_ver == tag_ver, f"pyproject.toml ({py_ver}) != tag ({tag_ver})"
+          assert init_ver == tag_ver, f"__init__.py ({init_ver}) != tag ({tag_ver})"
+          assert pkg_ver == tag_ver, f"package.json ({pkg_ver}) != tag ({tag_ver})"
+          print(f"All versions match tag v{tag_ver}")
+
+      - name: Run Python tests
+        env:
+          PYTHONPATH: src
+        run: python -m unittest discover -s tests -v
+
+      - name: Install & test VS Code extension
+        run: |
+          npm --prefix vscode-extension ci
+          npm --prefix vscode-extension test
+
+  publish-pypi:
+    name: Publish to PyPI
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install build
+        run: python -m pip install --upgrade build
+
+      - name: Build wheel and sdist
+        run: python -m build
+
+      - name: Publish to PyPI (OIDC Trusted Publisher)
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  publish-vscode:
+    name: Publish to VS Code Marketplace
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    defaults:
+      run:
+        working-directory: vscode-extension
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies & run extension tests
+        run: |
+          npm ci
+          npm test
+
+      - name: Publish extension (OIDC Trusted Publisher)
+        run: npx --yes @vscode/vsce@latest publish --oidc

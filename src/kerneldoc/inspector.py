@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import platform
@@ -19,6 +20,7 @@ from .versioning import matches_specifier, normalize_name
 # (even environments where kerneldoc itself is NOT installed).
 _PROBE_SCRIPT = r"""
 import importlib.metadata as md
+import ast
 import json
 import os
 import platform
@@ -341,51 +343,84 @@ def discover_workspace_envs(workspace: Optional[str] = None) -> List[Path]:
 
 
 def _jupyter_kernel_search_dirs(extra_prefixes: Optional[List[str]] = None) -> List[tuple]:
-    """Return `(path, source_label)` pairs for standard Jupyter kernelspec dirs."""
+    """Return `(path, source_label, env_prefix)` tuples for Jupyter kernelspec dirs."""
     dirs: List[tuple] = []
 
     jupyter_path = os.environ.get("JUPYTER_PATH", "")
     if jupyter_path:
         for entry in jupyter_path.split(os.pathsep):
             if entry:
-                dirs.append((Path(entry) / "kernels", "jupyter_path"))
+                dirs.append((Path(entry) / "kernels", "jupyter_path", None))
 
     for prefix in extra_prefixes or []:
         if prefix:
-            dirs.append((Path(prefix) / "share" / "jupyter" / "kernels", "env"))
+            prefix_path = Path(prefix)
+            dirs.append((prefix_path / "share" / "jupyter" / "kernels", "env", prefix_path))
 
     system = platform.system().lower()
     home = Path.home()
     if system == "windows":
         appdata = os.environ.get("APPDATA")
         if appdata:
-            dirs.append((Path(appdata) / "jupyter" / "kernels", "user"))
+            dirs.append((Path(appdata) / "jupyter" / "kernels", "user", None))
         progdata = os.environ.get("PROGRAMDATA")
         if progdata:
-            dirs.append((Path(progdata) / "jupyter" / "kernels", "system"))
+            dirs.append((Path(progdata) / "jupyter" / "kernels", "system", None))
     elif system == "darwin":
-        dirs.append((home / "Library" / "Jupyter" / "kernels", "user"))
-        dirs.append((Path("/usr/local/share/jupyter/kernels"), "system"))
-        dirs.append((Path("/usr/share/jupyter/kernels"), "system"))
+        dirs.append((home / "Library" / "Jupyter" / "kernels", "user", None))
+        dirs.append((Path("/usr/local/share/jupyter/kernels"), "system", None))
+        dirs.append((Path("/usr/share/jupyter/kernels"), "system", None))
     else:
         xdg_data = os.environ.get("XDG_DATA_HOME")
         data_home = Path(xdg_data) if xdg_data else (home / ".local" / "share")
-        dirs.append((data_home / "jupyter" / "kernels", "user"))
-        dirs.append((Path("/usr/local/share/jupyter/kernels"), "system"))
-        dirs.append((Path("/usr/share/jupyter/kernels"), "system"))
+        dirs.append((data_home / "jupyter" / "kernels", "user", None))
+        dirs.append((Path("/usr/local/share/jupyter/kernels"), "system", None))
+        dirs.append((Path("/usr/share/jupyter/kernels"), "system", None))
 
     return dirs
 
 
-def _resolve_executable_path(cmd: Optional[str]) -> tuple:
+def _resolve_executable_path(
+    cmd: Optional[str],
+    env_prefix: Optional[Path] = None,
+    metadata_interpreter: Optional[str] = None,
+) -> tuple:
     if not cmd:
         return None, False
     p = Path(cmd)
+    is_bare_command = os.sep not in cmd and (not os.altsep or os.altsep not in cmd)
+
+    if not is_bare_command:
+        try:
+            if p.is_file():
+                return str(p.resolve()), True
+        except OSError:
+            pass
+
+    # An env-local kernelspec (e.g. .venv/share/jupyter/kernels/python3/kernel.json)
+    # often sets argv[0] to bare "python"; resolve it against that env first.
+    if is_bare_command and env_prefix is not None:
+        env_py = _python_in_env_dir(env_prefix)
+        if env_py is not None:
+            try:
+                return str(env_py.resolve()), True
+            except OSError:
+                return str(env_py), True
+
+    if is_bare_command and metadata_interpreter:
+        interp = Path(metadata_interpreter)
+        try:
+            if interp.is_file():
+                return str(interp.resolve()), True
+        except OSError:
+            pass
+
     try:
         if p.is_file():
             return str(p.resolve()), True
     except OSError:
         pass
+
     which = shutil.which(cmd)
     if which:
         try:
@@ -408,7 +443,7 @@ def discover_kernelspecs(
     specs: List[KernelSpecInfo] = []
     seen_dirs = set()
 
-    for kernel_root, source in _jupyter_kernel_search_dirs(prefixes):
+    for kernel_root, source, env_prefix in _jupyter_kernel_search_dirs(prefixes):
         try:
             if not kernel_root.is_dir():
                 continue
@@ -436,10 +471,17 @@ def discover_kernelspecs(
             argv0 = str(argv[0]) if argv else None
             language = str(data.get("language") or "")
             display_name = str(data.get("display_name") or entry.name)
+            metadata_interp = (
+                (data.get("metadata") or {}).get("interpreter") or {}
+            ).get("path")
             is_python = language.lower() == "python" or (
                 argv0 is not None and "python" in Path(argv0).name.lower()
             )
-            resolved_py, exists = _resolve_executable_path(argv0) if is_python else (None, False)
+            resolved_py, exists = (
+                _resolve_executable_path(argv0, env_prefix=env_prefix, metadata_interpreter=metadata_interp)
+                if is_python
+                else (None, False)
+            )
 
             specs.append(
                 KernelSpecInfo(
@@ -472,3 +514,230 @@ def read_notebook_kernel_hint(notebook_path: str) -> Dict[str, Optional[str]]:
         "name": ks.get("name"),
         "display_name": ks.get("display_name"),
     }
+
+
+_IMPORT_TO_PYPI: Dict[str, str] = {
+    "bs4": "beautifulsoup4",
+    "cv2": "opencv-python",
+    "dateutil": "python-dateutil",
+    "docx": "python-docx",
+    "dotenv": "python-dotenv",
+    "fitz": "pymupdf",
+    "IPython": "ipython",
+    "mpl_toolkits": "matplotlib",
+    "PIL": "pillow",
+    "pptx": "python-pptx",
+    "skimage": "scikit-image",
+    "sklearn": "scikit-learn",
+    "yaml": "pyyaml",
+    "zmq": "pyzmq",
+}
+
+_IMPORT_PROBE_SCRIPT = r"""
+import importlib
+import importlib.metadata as md
+import importlib.util
+import json
+import sys
+import sysconfig
+
+modules = json.loads(sys.argv[1])
+if "" in sys.path:
+    sys.path.remove("")
+stdlib_names = set(getattr(sys, "stdlib_module_names", ()))
+stdlib_dir = sysconfig.get_path("stdlib") or ""
+pkg_dists = {}
+if hasattr(md, "packages_distributions"):
+    try:
+        pkg_dists = md.packages_distributions()
+    except Exception:
+        pkg_dists = {}
+
+missing = []
+failed = []
+
+for mod in modules:
+    if mod in stdlib_names or mod.startswith("_"):
+        continue
+    try:
+        spec = importlib.util.find_spec(mod)
+    except Exception:
+        spec = None
+    if spec is None:
+        missing.append(mod)
+        continue
+    origin = getattr(spec, "origin", None) or ""
+    if (
+        origin == "built-in"
+        or origin == "frozen"
+        or (stdlib_dir and origin.startswith(stdlib_dir) and "site-packages" not in origin and "dist-packages" not in origin)
+    ):
+        continue
+    try:
+        importlib.import_module(mod)
+    except BaseException as exc:
+        dists = pkg_dists.get(mod) or []
+        failed.append({
+            "module": mod,
+            "distribution": dists[0] if dists else None,
+            "error_type": type(exc).__name__,
+            "error_message": str(exc),
+        })
+
+print(json.dumps({"missing": missing, "failed": failed}))
+"""
+
+_LINE_IMPORT_RE = re.compile(r"^\s*(?:import|from)\s+([A-Za-z_][A-Za-z0-9_]*)")
+
+
+def resolve_import_package_name(module_name: str, distribution: Optional[str] = None) -> str:
+    """Map a Python import module name to its likely PyPI package name."""
+    if distribution:
+        return distribution
+    return _IMPORT_TO_PYPI.get(module_name, module_name)
+
+
+def _is_local_module(module_name: str, search_dirs: List[Path]) -> bool:
+    for base in search_dirs:
+        try:
+            if (base / f"{module_name}.py").is_file():
+                return True
+            if (base / module_name / "__init__.py").is_file():
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def _clean_cell_source_for_ast(raw_source: str) -> str:
+    cleaned: List[str] = []
+    for line in raw_source.splitlines():
+        stripped = line.lstrip()
+        if stripped.startswith(("%", "!")):
+            continue
+        if stripped.endswith("?") and not stripped.startswith("#"):
+            continue
+        cleaned.append(line)
+    return "\n".join(cleaned)
+
+
+def extract_notebook_imports(
+    notebook_path: str,
+    workspace: Optional[str] = None,
+    limit: int = 25,
+) -> List[str]:
+    """Extract unique top-level non-local module names imported in a `.ipynb` notebook."""
+    nb_file = Path(notebook_path)
+    if not nb_file.is_file():
+        return []
+    try:
+        nb = json.loads(nb_file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+
+    local_dirs: List[Path] = [nb_file.parent]
+    if workspace:
+        ws = Path(workspace)
+        local_dirs.extend([ws, ws / "src"])
+
+    seen = set()
+    imports: List[str] = []
+
+    def _add_mod(name: str) -> None:
+        top = name.split(".")[0].strip()
+        if not top or top in seen or top.startswith("_"):
+            return
+        if _is_local_module(top, local_dirs):
+            return
+        seen.add(top)
+        imports.append(top)
+
+    for cell in nb.get("cells") or []:
+        if cell.get("cell_type") != "code":
+            continue
+        src_val = cell.get("source") or ""
+        raw_source = "".join(src_val) if isinstance(src_val, list) else str(src_val)
+        cleaned = _clean_cell_source_for_ast(raw_source)
+        if not cleaned.strip():
+            continue
+        try:
+            tree = ast.parse(cleaned)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        _add_mod(alias.name)
+                elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                    _add_mod(node.module)
+        except SyntaxError:
+            for line in cleaned.splitlines():
+                m = _LINE_IMPORT_RE.match(line)
+                if m:
+                    _add_mod(m.group(1))
+
+        if len(imports) >= limit:
+            break
+
+    return imports[:limit]
+
+
+def probe_notebook_imports(
+    python_executable: str,
+    modules: List[str],
+    timeout: int = 15,
+) -> Dict[str, Any]:
+    """Check whether `modules` exist and import cleanly in `python_executable`."""
+    if not modules:
+        return {"missing": [], "failed": []}
+
+    env = os.environ.copy()
+    env.setdefault("MPLBACKEND", "Agg")
+    env.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
+
+    try:
+        proc = subprocess.run(
+            [python_executable, "-c", _IMPORT_PROBE_SCRIPT, json.dumps(modules)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+            timeout=timeout,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return {"missing": [], "failed": []}
+
+    if proc.returncode == 0:
+        try:
+            data = json.loads(proc.stdout)
+            return {
+                "missing": list(data.get("missing") or []),
+                "failed": list(data.get("failed") or []),
+            }
+        except json.JSONDecodeError:
+            return {"missing": [], "failed": []}
+
+    # If a C-extension crashed the subprocess (e.g. segfault), probe one-by-one if small
+    if len(modules) > 1 and len(modules) <= 10:
+        agg_missing: List[str] = []
+        agg_failed: List[Dict[str, Any]] = []
+        for mod in modules:
+            single = probe_notebook_imports(python_executable, [mod], timeout=min(timeout, 8))
+            agg_missing.extend(single.get("missing") or [])
+            agg_failed.extend(single.get("failed") or [])
+        return {"missing": agg_missing, "failed": agg_failed}
+
+    if len(modules) == 1:
+        err_text = (proc.stderr or proc.stdout or f"Process exited with code {proc.returncode}").strip()
+        return {
+            "missing": [],
+            "failed": [
+                {
+                    "module": modules[0],
+                    "distribution": None,
+                    "error_type": "CrashError",
+                    "error_message": err_text[:300],
+                }
+            ],
+        }
+
+    return {"missing": [], "failed": []}

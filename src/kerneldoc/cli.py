@@ -119,7 +119,7 @@ def _prompt_and_apply_fixes(report: DiagnosticReport, use_color: bool) -> int:
         if proc.returncode != 0:
             _safe_print(_paint(f"Command exited with code {proc.returncode}.", "1;31", use_color))
             return proc.returncode
-        _safe_print(_paint("Done!", "1;32", use_color))
+        _safe_print(_paint("Done! Restart your notebook kernel if one is already running.", "1;32", use_color))
 
     if not ran_any:
         _safe_print("No fixes were executed.")
@@ -134,6 +134,8 @@ def _cmd_check(args: argparse.Namespace) -> int:
             kernel_python=args.kernel_python,
             notebook_path=args.notebook,
             workspace=args.workspace,
+            kernel_name=args.kernel_name,
+            kernel_display_name=args.kernel_display_name,
         )
     except (FileNotFoundError, RuntimeError) as exc:
         if args.json:
@@ -220,6 +222,8 @@ def build_parser() -> argparse.ArgumentParser:
     check_p = subparsers.add_parser("check", help="Check a Python/Jupyter environment (default)")
     check_p.add_argument("--python", help="Path to the Python interpreter to inspect")
     check_p.add_argument("--kernel-python", help="Path to the selected Jupyter kernel Python")
+    check_p.add_argument("--kernel-name", help="Selected Jupyter kernelspec name")
+    check_p.add_argument("--kernel-display-name", help="Selected Jupyter kernel display name")
     check_p.add_argument("--notebook", help="Path to a .ipynb notebook file")
     check_p.add_argument("--workspace", help="Workspace folder to scan for .venv/venv")
     check_p.add_argument("--json", action="store_true", help="Output machine-readable JSON")

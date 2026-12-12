@@ -14,6 +14,12 @@ export function buildDoctorArgs(options: CheckOptions): string[] {
   if (options.kernelPython) {
     args.push("--kernel-python", options.kernelPython);
   }
+  if (options.kernelName) {
+    args.push("--kernel-name", options.kernelName);
+  }
+  if (options.kernelDisplayName) {
+    args.push("--kernel-display-name", options.kernelDisplayName);
+  }
   if (options.notebookPath) {
     args.push("--notebook", options.notebookPath);
   }

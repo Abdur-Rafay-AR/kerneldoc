@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shlex
 import sys
 from dataclasses import asdict, dataclass, field
@@ -14,8 +15,11 @@ from .inspector import (
     KernelSpecInfo,
     discover_kernelspecs,
     discover_workspace_envs,
+    extract_notebook_imports,
     inspect_python,
+    probe_notebook_imports,
     read_notebook_kernel_hint,
+    resolve_import_package_name,
 )
 from .versioning import matches_specifier, normalize_name
 
@@ -72,7 +76,7 @@ def load_rules(rules_path: Optional[Path] = None) -> List[Dict[str, Any]]:
 
 def _quote_cmd_arg(arg: str, is_windows: bool) -> str:
     if is_windows:
-        if any(c in arg for c in (' ', '\t', '"', '&', '|', '<', '>', '^')):
+        if any(c in arg for c in (' ', '\t', '"', '&', '|', '<', '>', '^', '(', ')', ';', '$', "'", '[', ']')):
             return '"' + arg.replace('"', '\\"') + '"'
         return arg
     return shlex.quote(arg)
@@ -82,6 +86,7 @@ def build_install_command(
     env: EnvironmentInfo,
     packages: List[str],
     upgrade: bool = True,
+    force_reinstall: bool = False,
 ) -> Optional[str]:
     """Build a copy-pasteable install command targeting `env.executable` specifically."""
     if not packages:
@@ -91,11 +96,19 @@ def build_install_command(
     quoted_pkgs = " ".join(_quote_cmd_arg(p, is_windows) for p in packages)
 
     if env.env_manager == "uv" and "pip" not in env.packages:
-        up_flag = "--upgrade " if upgrade else ""
-        return f"uv pip install --python {quoted_py} {up_flag}{quoted_pkgs}"
+        flags = ""
+        if force_reinstall:
+            flags += "--reinstall "
+        if upgrade:
+            flags += "--upgrade "
+        return f"uv pip install --python {quoted_py} {flags}{quoted_pkgs}"
 
-    up_flag = "--upgrade " if upgrade else ""
-    return f"{quoted_py} -m pip install {up_flag}{quoted_pkgs}"
+    flags = ""
+    if force_reinstall:
+        flags += "--force-reinstall "
+    if upgrade:
+        flags += "--upgrade "
+    return f"{quoted_py} -m pip install {flags}{quoted_pkgs}"
 
 
 def evaluate_rules(
@@ -167,21 +180,207 @@ def _select_target_env(
     return inspect_python(sys.executable), ws_env_strs
 
 
-def _match_kernelspec_for_notebook(
+def _display_name_matches_env(display_name: Optional[str], env: EnvironmentInfo) -> bool:
+    """Return True when a notebook kernel display name clearly identifies `env`."""
+    if not display_name or not env.env_name or env.env_name == "global":
+        return False
+    pattern = re.compile(
+        r"(?:^|[\s(:[\]])" + re.escape(env.env_name) + r"(?:$|[\s)\]:])",
+        re.IGNORECASE,
+    )
+    if not pattern.search(display_name):
+        return False
+
+    versions_in_label = re.findall(r"\b(\d+\.\d+(?:\.\d+)?)\b", display_name)
+    if versions_in_label and not any(env.python_version.startswith(v) for v in versions_in_label):
+        return False
+    return True
+
+
+def _looks_like_global_python_label(display_name: Optional[str]) -> bool:
+    if not display_name:
+        return False
+    return bool(
+        re.match(r"^\s*python\s+\d+\.\d+(?:\.\d+)?(?:\s|$|\()", display_name, re.IGNORECASE)
+    )
+
+
+def _resolve_notebook_kernel_hint(
     notebook_path: Optional[str],
+    kernel_name: Optional[str],
+    kernel_display_name: Optional[str],
+) -> tuple:
+    hint_name = kernel_name.strip() if kernel_name and kernel_name.strip() else None
+    hint_display = (
+        kernel_display_name.strip()
+        if kernel_display_name and kernel_display_name.strip()
+        else None
+    )
+    if notebook_path and (hint_name is None or hint_display is None):
+        disk_hint = read_notebook_kernel_hint(notebook_path)
+        if hint_name is None:
+            hint_name = disk_hint.get("name")
+        if hint_display is None:
+            hint_display = disk_hint.get("display_name")
+    return hint_name, hint_display
+
+
+def _match_kernelspec_for_notebook(
+    hint_name: Optional[str],
+    hint_display_name: Optional[str],
     kernelspecs: List[KernelSpecInfo],
 ) -> Optional[KernelSpecInfo]:
-    if notebook_path:
-        hint = read_notebook_kernel_hint(notebook_path)
-        hint_name = hint.get("name")
-        if hint_name:
-            for spec in kernelspecs:
-                if spec.name == hint_name:
+    if hint_name and hint_name != "python3":
+        for spec in kernelspecs:
+            if spec.name == hint_name:
+                return spec
+
+    if hint_display_name:
+        for spec in kernelspecs:
+            if spec.display_name == hint_display_name and (
+                not hint_name or spec.name == hint_name
+            ):
+                return spec
+        for spec in kernelspecs:
+            if spec.display_name == hint_display_name:
+                return spec
+
+    if hint_name == "python3" or (hint_name is None and not hint_display_name):
+        py3_specs = [spec for spec in kernelspecs if spec.name == "python3"]
+        if _looks_like_global_python_label(hint_display_name):
+            for spec in py3_specs:
+                if spec.source in ("user", "system"):
                     return spec
-    for spec in kernelspecs:
-        if spec.name == "python3":
-            return spec
+        if py3_specs:
+            return py3_specs[0]
+
     return None
+
+
+def _check_notebook_imports(
+    notebook_path: str,
+    workspace: Optional[str],
+    check_env: EnvironmentInfo,
+    already_flagged_pkgs: set,
+) -> List[DiagnosticIssue]:
+    """Check that packages imported by `notebook_path` exist and import cleanly."""
+    modules = extract_notebook_imports(notebook_path, workspace=workspace)
+    if not modules:
+        return []
+
+    probe_result = probe_notebook_imports(check_env.executable, modules)
+    missing_mods: List[str] = list(probe_result.get("missing") or [])
+    failed_imports: List[Dict[str, Any]] = list(probe_result.get("failed") or [])
+    issues: List[DiagnosticIssue] = []
+
+    if missing_mods:
+        missing_pkgs: List[str] = []
+        seen_pkgs = set()
+        for mod in missing_mods:
+            pkg = resolve_import_package_name(mod)
+            pkg_norm = normalize_name(pkg)
+            if pkg_norm not in seen_pkgs:
+                seen_pkgs.add(pkg_norm)
+                missing_pkgs.append(pkg)
+
+        mod_list = ", ".join(f"'{m}'" for m in missing_mods)
+        issues.append(
+            DiagnosticIssue(
+                id="missing-notebook-packages",
+                severity="error",
+                category="missing_package",
+                title=f"Notebook imports {len(missing_mods)} package(s) missing from '{check_env.env_name}'",
+                explanation=(
+                    f"This notebook imports {mod_list}, which "
+                    f"{'is' if len(missing_mods) == 1 else 'are'} not installed in "
+                    f"'{check_env.executable}' ({check_env.env_name})."
+                ),
+                symptom=f"ModuleNotFoundError: No module named '{missing_mods[0]}'",
+                fix_command=build_install_command(check_env, missing_pkgs, upgrade=False),
+                packages_involved=sorted(seen_pkgs),
+            )
+        )
+
+    for fail in failed_imports:
+        mod_name = str(fail.get("module") or "")
+        if not mod_name:
+            continue
+        pkg_name = resolve_import_package_name(mod_name, fail.get("distribution"))
+        pkg_norm = normalize_name(pkg_name)
+        err_type = str(fail.get("error_type") or "ImportError")
+        err_msg = str(fail.get("error_message") or "").strip()
+
+        is_app_control = (
+            "application control policy has blocked this file" in err_msg.lower()
+            or "winerror 4551" in err_msg.lower()
+        )
+        if is_app_control:
+            pandas_ver = check_env.packages.get("pandas")
+            is_pandas3 = (
+                pkg_norm == "pandas"
+                and pandas_ver is not None
+                and matches_specifier(pandas_ver, ">=3.0")
+            )
+            if is_pandas3:
+                fix_cmd = build_install_command(
+                    check_env, ["pandas>=2.2.2,<3.0"], upgrade=False
+                )
+                extra_hint = (
+                    f" pandas {pandas_ver} ships newer .pyd binaries that often trigger "
+                    "Windows Smart App Control; try an established pandas 2.x release, use WSL, "
+                    "or check Windows Security -> App & browser control -> Smart App Control."
+                )
+            else:
+                fix_cmd = build_install_command(
+                    check_env, [pkg_name], upgrade=False, force_reinstall=True
+                )
+                extra_hint = (
+                    " Try reinstalling the package, running inside WSL, or checking "
+                    "Windows Security -> App & browser control -> Smart App Control."
+                )
+
+            issues.append(
+                DiagnosticIssue(
+                    id=f"app-control-blocked-{pkg_norm}",
+                    severity="error",
+                    category="blocked_dll",
+                    title=f"Windows Application Control blocked '{pkg_name}'",
+                    explanation=(
+                        f"Importing '{mod_name}' in '{check_env.env_name}' failed because "
+                        f"Windows blocked a compiled binary (.pyd/.dll) in '{pkg_name}'."
+                        + extra_hint
+                    ),
+                    symptom=f"{err_type}: {err_msg}",
+                    fix_command=fix_cmd,
+                    packages_involved=[pkg_norm],
+                )
+            )
+            continue
+
+        if pkg_norm in already_flagged_pkgs:
+            continue
+
+        issues.append(
+            DiagnosticIssue(
+                id=f"broken-import-{pkg_norm}",
+                severity="error",
+                category="broken_import",
+                title=f"Importing '{mod_name}' failed in '{check_env.env_name}'",
+                explanation=(
+                    f"Importing '{mod_name}' raised {err_type}: {err_msg}. "
+                    f"This usually means '{pkg_name}' is partially overwritten or corrupted on disk "
+                    "(for example after upgrading/downgrading while a kernel was running). "
+                    "Reinstall it cleanly and restart your notebook kernel."
+                ),
+                symptom=f"{err_type}: {err_msg}",
+                fix_command=build_install_command(
+                    check_env, [pkg_name], upgrade=False, force_reinstall=True
+                ),
+                packages_involved=[pkg_norm],
+            )
+        )
+
+    return issues
 
 
 def diagnose_environment(
@@ -190,15 +389,53 @@ def diagnose_environment(
     notebook_path: Optional[str] = None,
     workspace: Optional[str] = None,
     rules: Optional[List[Dict[str, Any]]] = None,
+    kernel_name: Optional[str] = None,
+    kernel_display_name: Optional[str] = None,
 ) -> DiagnosticReport:
     """Run all compatibility, kernel, and dependency checks and build a report."""
     env, ws_env_strs = _select_target_env(python_executable, workspace)
     kernelspecs = discover_kernelspecs(workspace=workspace, extra_prefixes=[env.prefix])
 
-    matched_spec = _match_kernelspec_for_notebook(notebook_path, kernelspecs)
-    effective_kernel_py = kernel_python or (
-        matched_spec.resolved_python if matched_spec and matched_spec.executable_exists else None
+    hint_name, hint_display_name = _resolve_notebook_kernel_hint(
+        notebook_path, kernel_name, kernel_display_name
     )
+
+    matched_spec: Optional[KernelSpecInfo] = None
+    effective_kernel_py = kernel_python
+
+    if not effective_kernel_py and hint_display_name:
+        if _display_name_matches_env(hint_display_name, env):
+            effective_kernel_py = env.executable
+        else:
+            for ws_py in ws_env_strs:
+                ws_prefix = Path(ws_py).parent.parent
+                ws_name = ws_prefix.name
+                if ws_name and ws_name.lower() in hint_display_name.lower():
+                    try:
+                        candidate_env = inspect_python(ws_py)
+                        if _display_name_matches_env(hint_display_name, candidate_env):
+                            effective_kernel_py = candidate_env.executable
+                            break
+                    except Exception:
+                        pass
+
+    if not effective_kernel_py:
+        matched_spec = _match_kernelspec_for_notebook(
+            hint_name, hint_display_name, kernelspecs
+        )
+        if matched_spec and matched_spec.executable_exists:
+            effective_kernel_py = matched_spec.resolved_python
+        elif (
+            matched_spec is None
+            and _looks_like_global_python_label(hint_display_name)
+        ):
+            # Notebook explicitly selected a bare "Python X.Y.Z" (global/system) kernel
+            # that didn't match our venv; inspect default python3 kernelspec if any.
+            for spec in kernelspecs:
+                if spec.name == "python3" and spec.source in ("user", "system") and spec.executable_exists:
+                    matched_spec = spec
+                    effective_kernel_py = spec.resolved_python
+                    break
 
     kernel_env: Optional[EnvironmentInfo] = None
     kernel_meta: Optional[Dict[str, Any]] = None
@@ -223,13 +460,21 @@ def diagnose_environment(
 
     if effective_kernel_py:
         try:
-            kernel_env = inspect_python(effective_kernel_py)
+            kernel_env = (
+                env
+                if effective_kernel_py == env.executable
+                else inspect_python(effective_kernel_py)
+            )
             kernel_meta = {
                 "executable": kernel_env.executable,
                 "python_version": kernel_env.python_version,
                 "env_manager": kernel_env.env_manager,
                 "env_name": kernel_env.env_name,
-                "spec_name": matched_spec.name if matched_spec and not kernel_python else None,
+                "spec_name": (
+                    matched_spec.name
+                    if matched_spec and not kernel_python
+                    else (hint_name if not kernel_python else None)
+                ),
             }
         except Exception as exc:
             issues.append(
@@ -331,6 +576,17 @@ def diagnose_environment(
                 symptom=f"ImportError or DistributionNotFound when using {dep.required_by}",
                 fix_command=build_install_command(check_env, [pkg_spec], upgrade=True),
                 packages_involved=[parent_norm, dep_norm],
+            )
+        )
+        flagged_pkgs.update([parent_norm, dep_norm])
+
+    if notebook_path:
+        issues.extend(
+            _check_notebook_imports(
+                notebook_path=notebook_path,
+                workspace=workspace,
+                check_env=check_env,
+                already_flagged_pkgs=flagged_pkgs,
             )
         )
 

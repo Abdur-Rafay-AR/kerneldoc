@@ -1,22 +1,38 @@
 import * as vscode from "vscode";
-import { renderReportHtml } from "./reportPanel";
+import { renderReportHtml, ReportNotice } from "./reportPanel";
 import { resolveBundledDir, runDoctorCheck } from "./runner";
+import { adaptCommandForShell } from "./shellCommand";
 import { DiagnosticReport } from "./types";
 
 let statusBarItem: vscode.StatusBarItem;
 let diagnosticCollection: vscode.DiagnosticCollection;
 let reportPanel: vscode.WebviewPanel | undefined;
 let latestReport: DiagnosticReport | undefined;
+let latestNotice: ReportNotice | undefined;
+let lastActiveNotebookUri: vscode.Uri | undefined;
+let checkSeq = 0;
 let bundledDir: string;
 const lastNotifiedKey = new Map<string, string>();
+const pendingFixTerminals = new Set<vscode.Terminal>();
 
-async function getActiveWorkspacePython(resource?: vscode.Uri): Promise<string | undefined> {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function getPythonExtensionApi(): Promise<any | undefined> {
   try {
-    const pyExt = vscode.extensions.getExtension("ms-toolsai.python");
+    const pyExt =
+      vscode.extensions.getExtension("ms-python.python") ||
+      vscode.extensions.getExtension("ms-toolsai.python");
     if (!pyExt) {
       return undefined;
     }
-    const api = pyExt.isActive ? pyExt.exports : await pyExt.activate();
+    return pyExt.isActive ? pyExt.exports : await pyExt.activate();
+  } catch {
+    return undefined;
+  }
+}
+
+async function getActiveWorkspacePython(resource?: vscode.Uri): Promise<string | undefined> {
+  try {
+    const api = await getPythonExtensionApi();
     const envApi = api?.environments;
     if (envApi?.getActiveEnvironmentPath) {
       const active = await envApi.getActiveEnvironmentPath(resource);
@@ -25,37 +41,118 @@ async function getActiveWorkspacePython(resource?: vscode.Uri): Promise<string |
       }
     }
   } catch {
-    // Gracefully ignore if ms-toolsai.python API shape differs
+    // Gracefully ignore if ms-python.python API shape differs
   }
   return undefined;
 }
 
-async function getSelectedNotebookKernelPython(
-  notebook?: vscode.NotebookDocument
-): Promise<string | undefined> {
-  if (!notebook) {
-    return undefined;
+interface SelectedNotebookKernelInfo {
+  kernelPython?: string;
+  kernelName?: string;
+  kernelDisplayName?: string;
+}
+
+function getTargetNotebook(): vscode.NotebookDocument | undefined {
+  if (vscode.window.activeNotebookEditor?.notebook) {
+    return vscode.window.activeNotebookEditor.notebook;
   }
+  if (lastActiveNotebookUri) {
+    const remembered = vscode.workspace.notebookDocuments.find(
+      (doc) => doc.uri.toString() === lastActiveNotebookUri?.toString()
+    );
+    if (remembered) {
+      return remembered;
+    }
+  }
+  return (
+    vscode.window.visibleNotebookEditors[0]?.notebook ||
+    vscode.workspace.notebookDocuments[0]
+  );
+}
+
+async function getSelectedNotebookKernelInfo(
+  notebook?: vscode.NotebookDocument
+): Promise<SelectedNotebookKernelInfo> {
+  if (!notebook) {
+    return {};
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const meta = (notebook.metadata || {}) as Record<string, any>;
+  const kernelspec = meta.kernelspec || {};
+  const kernelName =
+    typeof kernelspec.name === "string" && kernelspec.name.trim()
+      ? kernelspec.name.trim()
+      : undefined;
+  const kernelDisplayName =
+    typeof kernelspec.display_name === "string" && kernelspec.display_name.trim()
+      ? kernelspec.display_name.trim()
+      : undefined;
+
+  const metaInterpreter =
+    meta.vscode?.interpreter?.path ||
+    meta.interpreter?.path ||
+    meta.custom?.metadata?.interpreter?.path;
+  if (typeof metaInterpreter === "string" && metaInterpreter.trim()) {
+    return {
+      kernelPython: metaInterpreter.trim(),
+      kernelName,
+      kernelDisplayName,
+    };
+  }
+
   try {
     const jupyterExt = vscode.extensions.getExtension("ms-toolsai.jupyter");
-    if (!jupyterExt) {
-      return undefined;
-    }
-    const api = jupyterExt.isActive ? jupyterExt.exports : await jupyterExt.activate();
-    if (api?.kernels?.getKernel) {
-      const kernel = await api.kernels.getKernel(notebook.uri);
-      const execPath =
-        kernel?.connection?.kernelSpec?.executable ||
-        kernel?.kernelSpec?.executable ||
-        kernel?.pythonPath;
-      if (typeof execPath === "string" && execPath.trim()) {
-        return execPath;
+    if (jupyterExt) {
+      const api = jupyterExt.isActive ? jupyterExt.exports : await jupyterExt.activate();
+      if (api?.kernels?.getKernel) {
+        const kernel = await api.kernels.getKernel(notebook.uri);
+        const execPath =
+          kernel?.connection?.kernelSpec?.executable ||
+          kernel?.kernelSpec?.executable ||
+          kernel?.pythonPath;
+        if (typeof execPath === "string" && execPath.trim()) {
+          return { kernelPython: execPath.trim(), kernelName, kernelDisplayName };
+        }
       }
     }
   } catch {
-    // Gracefully fall back to workspace/kernelspec discovery in Python core
+    // Gracefully fall back to metadata/environment matching
   }
-  return undefined;
+
+  // Try matching VS Code's live kernelspec display_name against known Python environments
+  if (kernelDisplayName) {
+    try {
+      const pyApi = await getPythonExtensionApi();
+      const known = pyApi?.environments?.known;
+      if (Array.isArray(known)) {
+        const verMatch = kernelDisplayName.match(/\b(\d+\.\d+(?:\.\d+)?)\b/);
+        for (const env of known) {
+          const execPath = env?.executable?.uri?.fsPath || env?.executable?.path || env?.path;
+          const envName = env?.environment?.name;
+          if (typeof execPath !== "string" || !execPath.trim() || typeof envName !== "string" || !envName) {
+            continue;
+          }
+          const escaped = envName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const nameRe = new RegExp(`(?:^|[\\s(:[\\]])${escaped}(?:$|[\\s)\\]:])`, "i");
+          if (!nameRe.test(kernelDisplayName)) {
+            continue;
+          }
+          if (verMatch) {
+            const envVer = env?.version?.sysVersion || "";
+            if (envVer && !String(envVer).startsWith(verMatch[1])) {
+              continue;
+            }
+          }
+          return { kernelPython: execPath.trim(), kernelName, kernelDisplayName };
+        }
+      }
+    } catch {
+      // Fall back to Python core kernelspec matching
+    }
+  }
+
+  return { kernelName, kernelDisplayName };
 }
 
 function updateStatusBar(report: DiagnosticReport): void {
@@ -108,8 +205,23 @@ function runCommandInTerminal(command: string): void {
   const term =
     vscode.window.terminals.find((t) => t.name === "KernelDoc") ||
     vscode.window.createTerminal("KernelDoc");
+  const targetShell = term.state?.shell || vscode.env.shell;
+  const adapted = adaptCommandForShell(command, targetShell);
+  pendingFixTerminals.add(term);
   term.show(true);
-  term.sendText(command, true);
+  term.sendText(adapted, true);
+
+  latestNotice = {
+    kind: "info",
+    text: "Running fix in the KernelDoc terminal... This report will refresh automatically when it finishes. Remember to click Restart on your notebook kernel afterward.",
+  };
+  if (reportPanel && latestReport) {
+    reportPanel.webview.html = renderReportHtml(
+      latestReport,
+      vscode.env.shell,
+      latestNotice
+    );
+  }
 }
 
 function showOrUpdatePanel(
@@ -135,7 +247,8 @@ function showOrUpdatePanel(
         if (msg.action === "runFix" && msg.command) {
           runCommandInTerminal(String(msg.command));
         } else if (msg.action === "copyFix" && msg.command) {
-          await vscode.env.clipboard.writeText(String(msg.command));
+          const adapted = adaptCommandForShell(String(msg.command), vscode.env.shell);
+          await vscode.env.clipboard.writeText(adapted);
           vscode.window.showInformationMessage("Fix command copied to clipboard.");
         } else if (msg.action === "recheck") {
           await runCheckForActiveContext(context, true);
@@ -145,7 +258,11 @@ function showOrUpdatePanel(
       context.subscriptions
     );
   }
-  reportPanel.webview.html = renderReportHtml(report);
+  reportPanel.webview.html = renderReportHtml(
+    report,
+    vscode.env.shell,
+    latestNotice
+  );
   reportPanel.reveal(vscode.ViewColumn.Beside, true);
 }
 
@@ -196,7 +313,9 @@ async function maybeNotify(
   if (choice === "Run Fix in Terminal" && primary.fix_command) {
     runCommandInTerminal(primary.fix_command);
   } else if (choice === "Copy Fix" && primary.fix_command) {
-    await vscode.env.clipboard.writeText(primary.fix_command);
+    await vscode.env.clipboard.writeText(
+      adaptCommandForShell(primary.fix_command, vscode.env.shell)
+    );
     vscode.window.showInformationMessage("Fix command copied to clipboard.");
   } else if (choice === "View Report") {
     showOrUpdatePanel(context, report);
@@ -205,9 +324,14 @@ async function maybeNotify(
 
 async function runCheckForActiveContext(
   context: vscode.ExtensionContext,
-  interactive: boolean
+  interactive: boolean,
+  notice?: ReportNotice
 ): Promise<void> {
-  const notebook = vscode.window.activeNotebookEditor?.notebook;
+  const mySeq = ++checkSeq;
+  const notebook = getTargetNotebook();
+  if (notebook) {
+    lastActiveNotebookUri = notebook.uri;
+  }
   const folder =
     (notebook && vscode.workspace.getWorkspaceFolder(notebook.uri)) ||
     vscode.workspace.workspaceFolders?.[0];
@@ -220,7 +344,7 @@ async function runCheckForActiveContext(
   const activePy =
     (await getActiveWorkspacePython(notebook?.uri || folder?.uri)) ||
     (configuredPy || undefined);
-  const kernelPy = await getSelectedNotebookKernelPython(notebook);
+  const kernelInfo = await getSelectedNotebookKernelInfo(notebook);
 
   statusBarItem.text = "$(sync~spin) Checking Env...";
   statusBarItem.show();
@@ -229,18 +353,41 @@ async function runCheckForActiveContext(
     const report = await runDoctorCheck({
       bundledDir,
       pythonExecutable: activePy,
-      kernelPython: kernelPy,
+      kernelPython: kernelInfo.kernelPython,
+      kernelName: kernelInfo.kernelName,
+      kernelDisplayName: kernelInfo.kernelDisplayName,
       notebookPath: notebook?.uri.fsPath,
       workspacePath,
     });
+    if (mySeq !== checkSeq) {
+      return;
+    }
     latestReport = report;
+    latestNotice = notice;
     updateStatusBar(report);
     updateDiagnostics(notebook, report);
     if (reportPanel) {
-      reportPanel.webview.html = renderReportHtml(report);
+      reportPanel.webview.html = renderReportHtml(
+        report,
+        vscode.env.shell,
+        latestNotice
+      );
+    } else if (notice && notice.kind === "info" && report.issues.length === 0) {
+      const choice = await vscode.window.showInformationMessage(
+        `KernelDoc: ${report.summary} Restart your notebook kernel for changes to take effect.`,
+        "View Report"
+      );
+      if (choice === "View Report") {
+        showOrUpdatePanel(context, report);
+      }
     }
-    await maybeNotify(context, notebook, report, interactive);
+    if (!notice) {
+      await maybeNotify(context, notebook, report, interactive);
+    }
   } catch (err) {
+    if (mySeq !== checkSeq) {
+      return;
+    }
     statusBarItem.text = "$(warning) KernelDoc Error";
     statusBarItem.tooltip = String(err);
     statusBarItem.show();
@@ -303,22 +450,72 @@ export function activate(context: vscode.ExtensionContext): void {
       .get<boolean>("autoCheckOnOpen", true);
 
   context.subscriptions.push(
-    vscode.workspace.onDidOpenNotebookDocument(() => {
+    vscode.workspace.onDidOpenNotebookDocument((doc) => {
+      lastActiveNotebookUri = doc.uri;
       if (autoCheck()) {
         void runCheckForActiveContext(context, false);
       }
     }),
     vscode.window.onDidChangeActiveNotebookEditor((editor) => {
+      if (editor?.notebook) {
+        lastActiveNotebookUri = editor.notebook.uri;
+      }
       if (editor && autoCheck()) {
         void runCheckForActiveContext(context, false);
       }
     }),
     vscode.workspace.onDidChangeNotebookDocument((event) => {
-      if (event.metadata && autoCheck()) {
-        void runCheckForActiveContext(context, false);
+      if (event.metadata) {
+        lastActiveNotebookUri = event.notebook.uri;
+        if (autoCheck()) {
+          void runCheckForActiveContext(context, false);
+        }
       }
+    }),
+    vscode.window.onDidCloseTerminal((term) => {
+      pendingFixTerminals.delete(term);
     })
   );
+
+  if (typeof vscode.window.onDidEndTerminalShellExecution === "function") {
+    context.subscriptions.push(
+      vscode.window.onDidEndTerminalShellExecution((event) => {
+        const cmdLine = event.execution?.commandLine?.value || "";
+        const isKernelDocTerm =
+          event.terminal.name === "KernelDoc" ||
+          pendingFixTerminals.has(event.terminal);
+        const looksLikeEnvCmd = /\b(pip|pip3|uv|conda|mamba|poetry|ipykernel)\b/i.test(
+          cmdLine
+        );
+
+        if (!isKernelDocTerm && !looksLikeEnvCmd) {
+          return;
+        }
+        if (isKernelDocTerm && /Activate\.ps1/i.test(cmdLine) && !looksLikeEnvCmd) {
+          return;
+        }
+
+        const wasFixRun =
+          pendingFixTerminals.has(event.terminal) || isKernelDocTerm;
+        pendingFixTerminals.delete(event.terminal);
+
+        const notice: ReportNotice =
+          typeof event.exitCode === "number" && event.exitCode !== 0
+            ? {
+                kind: "warn",
+                text: `Command exited with code ${event.exitCode} — report updated. Check the terminal output and re-run if needed.`,
+              }
+            : {
+                kind: "info",
+                text: wasFixRun
+                  ? "Fix command finished and report updated. Click Restart in your notebook toolbar if the kernel was already running so changes take effect."
+                  : "Package command finished — report updated. Click Restart in your notebook toolbar if the kernel was already running.",
+              };
+
+        void runCheckForActiveContext(context, false, notice);
+      })
+    );
+  }
 
   // Also re-check if the Jupyter extension reports a kernel start/change
   try {
