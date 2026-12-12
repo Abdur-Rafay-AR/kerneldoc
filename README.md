@@ -1,32 +1,45 @@
-# KernelDoc
+<div align="center">
+  <img src="vscode-extension/media/icon.png" alt="KernelDoc logo" width="120" />
+  <h1>KernelDoc</h1>
+  <p><strong>Catch Python &amp; Jupyter environment mismatches <em>before</em> you run a notebook cell, in plain English.</strong></p>
 
-**Catch Python & Jupyter environment mismatches *before* you run a notebook cell, in plain English.**
+  <p>
+    <a href="https://pypi.org/project/kerneldoc/"><img src="https://img.shields.io/pypi/v/kerneldoc.svg" alt="PyPI version" /></a>
+    <a href="https://pepy.tech/projects/kerneldoc"><img src="https://static.pepy.tech/badge/kerneldoc" alt="PyPI Downloads" /></a>
+    <a href="https://marketplace.visualstudio.com/items?itemName=AbdurRafay.kerneldoc-vscode"><img src="https://img.shields.io/visual-studio-marketplace/v/AbdurRafay.kerneldoc-vscode?label=VS%20Code%20Marketplace" alt="VS Code Marketplace" /></a>
+    <a href="https://github.com/Abdur-Rafay-AR/kerneldoc/actions/workflows/ci.yml"><img src="https://github.com/Abdur-Rafay-AR/kerneldoc/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+    <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.8%2B-blue.svg" alt="Python 3.8+" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT" /></a>
+  </p>
+</div>
 
-KernelDoc is a zero-dependency Python CLI and VSCode extension built for junior developers and students tired of cryptic notebook errors like:
+KernelDoc is a zero-dependency Python CLI and VS Code extension built for junior developers and students tired of cryptic notebook errors like:
 
 - `ValueError: numpy.dtype size changed, may indicate binary incompatibility`
 - `ModuleNotFoundError: No module named 'pandas'` right after running `pip install pandas` (the "phantom venv" kernel mismatch)
-- VSCode silently falling back to global Python because `ipykernel` wasn't installed in `.venv`
+- VS Code silently falling back to global Python because `ipykernel` wasn't installed in `.venv`
 
 ---
 
-## 30-Second Quick Start
+## Quick Start
 
-### 1. One-Command Setup (Recommended)
+### 1. VS Code Extension (No `pip install` Needed)
 
-**Windows (PowerShell):**
-```powershell
-.\setup.ps1
+Install **[KernelDoc for Jupyter](https://marketplace.visualstudio.com/items?itemName=AbdurRafay.kerneldoc-vscode)** from the VS Code Marketplace, or press `Ctrl+P` / `Cmd+P` in VS Code and run:
+
+```text
+ext install AbdurRafay.kerneldoc-vscode
 ```
 
-**macOS / Linux:**
+Open any `.ipynb` notebook and check the bottom-right status bar (`Env OK` / `Env: X issue(s)`), or open the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`) and run:
+- `KernelDoc: Check Current Notebook Environment`
+- `KernelDoc: Preview Demo Report`
+
+### 2. Python CLI
+
 ```bash
-chmod +x setup.sh && ./setup.sh
+pip install kerneldoc
 ```
-
-That single script checks Python, installs `kerneldoc`, runs the tests, builds the VSCode extension (if Node.js is installed), and shows a live demo.
-
-### 2. Run the CLI
 
 ```bash
 # Check your current project .venv & Jupyter kernel
@@ -42,18 +55,10 @@ kerneldoc kernels
 kerneldoc check --fix
 ```
 
-> **Zero-install option:** You don't even need to install KernelDoc into every virtual environment. Run it from this folder or point it at any `.venv`:
+> **Zero-install option:** You don't need to install KernelDoc into every virtual environment. Run it from one environment and point it at any `.venv`:
 > ```bash
 > kerneldoc check --python path/to/.venv/Scripts/python.exe
 > ```
-
-### 3. Try the VSCode Extension
-
-1. Open this folder in VSCode (after running `setup.ps1` / `setup.sh`).
-2. Press **`F5`** to open the Extension Development Host with `examples/sample_notebook.ipynb`.
-3. Check the bottom-right status bar (`Env OK` / `Env: X issue(s)`), or open the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`) and run:
-   - `KernelDoc: Check Current Notebook Environment`
-   - `KernelDoc: Preview Demo Report`
 
 ---
 
@@ -116,6 +121,24 @@ Found 3 error(s) and 0 warning(s) in '.venv' (Python 3.12.4) [SIMULATED DEMO].
 ├── setup.ps1 / setup.sh          # One-command onboarding scripts
 └── .github/workflows/ci.yml      # Cross-platform CI (Python 3.11–3.13 + TS extension)
 ```
+
+---
+
+## Development Setup
+
+Clone the repository and run the one-command setup script to install `kerneldoc` in editable mode, run tests, build the VS Code extension, and preview the demo:
+
+**Windows (PowerShell):**
+```powershell
+.\setup.ps1
+```
+
+**macOS / Linux:**
+```bash
+chmod +x setup.sh && ./setup.sh
+```
+
+To test the extension locally in VS Code, open this folder and press **`F5`** to launch the Extension Development Host with `examples/sample_notebook.ipynb`.
 
 ---
 

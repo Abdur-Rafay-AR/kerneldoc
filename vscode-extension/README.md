@@ -30,3 +30,8 @@ Open the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`):
 ## Requirements
 
 - Python 3.8+ installed on your machine.
+
+## CLI & Source
+
+- **CLI**: `pip install kerneldoc` ([PyPI](https://pypi.org/project/kerneldoc/))
+- **Source & Issue Tracker**: [github.com/Abdur-Rafay-AR/kerneldoc](https://github.com/Abdur-Rafay-AR/kerneldoc)
