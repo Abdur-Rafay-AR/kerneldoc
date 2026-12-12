@@ -1,0 +1,257 @@
+{
+  "schema_version": 1,
+  "rules": [
+    {
+      "id": "numpy2-pandas-old",
+      "title": "NumPy 2.x is incompatible with your older pandas version",
+      "severity": "error",
+      "conditions": [
+        { "package": "numpy", "specifier": ">=2.0" },
+        { "package": "pandas", "specifier": "<2.2.2" }
+      ],
+      "symptom": "ValueError: numpy.dtype size changed, may indicate binary incompatibility",
+      "explanation": "pandas {pandas} was built for NumPy 1.x and crashes when paired with NumPy {numpy}. Upgrade pandas to 2.2.2+ (recommended) or downgrade NumPy below 2.0.",
+      "fix_packages": ["pandas>=2.2.2"],
+      "alternative_fix_packages": ["numpy<2"],
+      "reference": "https://pandas.pydata.org/docs/whatsnew/v2.2.2.html"
+    },
+    {
+      "id": "numpy2-matplotlib-old",
+      "title": "NumPy 2.x is incompatible with your older matplotlib version",
+      "severity": "error",
+      "conditions": [
+        { "package": "numpy", "specifier": ">=2.0" },
+        { "package": "matplotlib", "specifier": "<3.8.4" }
+      ],
+      "symptom": "AttributeError or ImportError when importing matplotlib.pyplot",
+      "explanation": "matplotlib {matplotlib} does not support NumPy {numpy}. Upgrade matplotlib to 3.8.4+ or pin NumPy below 2.0.",
+      "fix_packages": ["matplotlib>=3.8.4"],
+      "alternative_fix_packages": ["numpy<2"],
+      "reference": "https://matplotlib.org/stable/users/prev_whats_new/whats_new_3.8.4.html"
+    },
+    {
+      "id": "numpy2-sklearn-old",
+      "title": "NumPy 2.x breaks older scikit-learn releases",
+      "severity": "error",
+      "conditions": [
+        { "package": "numpy", "specifier": ">=2.0" },
+        { "package": "scikit-learn", "specifier": "<1.5.0" }
+      ],
+      "symptom": "ValueError: numpy.dtype size changed or Cython import crash in sklearn",
+      "explanation": "scikit-learn {scikit-learn} was compiled against NumPy 1.x and breaks with NumPy {numpy}. Upgrade scikit-learn to 1.5.0+ or pin NumPy below 2.0.",
+      "fix_packages": ["scikit-learn>=1.5.0"],
+      "alternative_fix_packages": ["numpy<2"],
+      "reference": "https://scikit-learn.org/stable/whats_new/v1.5.html"
+    },
+    {
+      "id": "numpy2-scipy-old",
+      "title": "NumPy 2.x breaks older scipy releases",
+      "severity": "error",
+      "conditions": [
+        { "package": "numpy", "specifier": ">=2.0" },
+        { "package": "scipy", "specifier": "<1.13.0" }
+      ],
+      "symptom": "ImportError or numpy.dtype size changed when importing scipy",
+      "explanation": "scipy {scipy} expects NumPy 1.x internals and fails with NumPy {numpy}. Upgrade scipy to 1.13.0+ or pin NumPy below 2.0.",
+      "fix_packages": ["scipy>=1.13.0"],
+      "alternative_fix_packages": ["numpy<2"],
+      "reference": "https://docs.scipy.org/doc/scipy/release/1.13.0-notes.html"
+    },
+    {
+      "id": "numpy2-numba-old",
+      "title": "NumPy 2.x is unsupported by older numba releases",
+      "severity": "error",
+      "conditions": [
+        { "package": "numpy", "specifier": ">=2.0" },
+        { "package": "numba", "specifier": "<0.60.0" }
+      ],
+      "symptom": "ImportError: Numba needs NumPy 1.x",
+      "explanation": "numba {numba} does not support NumPy {numpy}. Upgrade numba to 0.60.0+ or pin NumPy below 2.0.",
+      "fix_packages": ["numba>=0.60.0"],
+      "alternative_fix_packages": ["numpy<2"],
+      "reference": "https://numba.readthedocs.io/en/stable/release/0.60.0-notes.html"
+    },
+    {
+      "id": "numpy2-torch-old",
+      "title": "NumPy 2.x is incompatible with older PyTorch versions",
+      "severity": "warning",
+      "conditions": [
+        { "package": "numpy", "specifier": ">=2.0" },
+        { "package": "torch", "specifier": "<2.3.0" }
+      ],
+      "symptom": "RuntimeError: Numpy is not available or UserWarning when converting tensors",
+      "explanation": "PyTorch {torch} was released before NumPy 2.0 and often fails when converting arrays with NumPy {numpy}. Upgrade torch to 2.3.0+ or pin NumPy below 2.0.",
+      "fix_packages": ["numpy<2"],
+      "alternative_fix_packages": ["torch>=2.3.0"],
+      "reference": "https://github.com/pytorch/pytorch/issues/128624"
+    },
+    {
+      "id": "numpy2-tensorflow-old",
+      "title": "NumPy 2.x breaks TensorFlow versions older than 2.18",
+      "severity": "error",
+      "conditions": [
+        { "package": "numpy", "specifier": ">=2.0" },
+        { "package": "tensorflow", "specifier": "<2.18.0" }
+      ],
+      "symptom": "AttributeError: _ARRAY_API not found or import crash in tensorflow",
+      "explanation": "TensorFlow {tensorflow} does not support NumPy {numpy}. Pin NumPy below 2.0 or upgrade TensorFlow to 2.18.0+.",
+      "fix_packages": ["numpy<2"],
+      "alternative_fix_packages": ["tensorflow>=2.18.0"],
+      "reference": "https://github.com/tensorflow/tensorflow/releases/tag/v2.18.0"
+    },
+    {
+      "id": "numpy2-opencv-old",
+      "title": "NumPy 2.x breaks older opencv-python releases",
+      "severity": "error",
+      "conditions": [
+        { "package": "numpy", "specifier": ">=2.0" },
+        { "package": "opencv-python", "specifier": "<4.10.0.84" }
+      ],
+      "symptom": "ImportError: numpy.core.multiarray failed to import",
+      "explanation": "opencv-python {opencv-python} was compiled against NumPy 1.x and fails with NumPy {numpy}. Upgrade opencv-python to 4.10.0.84+ or pin NumPy below 2.0.",
+      "fix_packages": ["opencv-python>=4.10.0.84"],
+      "alternative_fix_packages": ["numpy<2"],
+      "reference": "https://github.com/opencv/opencv-python/issues/976"
+    },
+    {
+      "id": "py312-ipykernel-old",
+      "title": "ipykernel is too old for Python 3.12+",
+      "severity": "error",
+      "conditions": [
+        { "package": "python", "specifier": ">=3.12" },
+        { "package": "ipykernel", "specifier": "<6.25.0" }
+      ],
+      "symptom": "Kernel hangs, fails to start, or throws debugpy/sys.monitoring errors",
+      "explanation": "Python {python} introduced breaking internals changes; ipykernel {ipykernel} is too old and can crash or hang in VSCode notebooks.",
+      "fix_packages": ["ipykernel>=6.25.0"],
+      "alternative_fix_packages": [],
+      "reference": "https://github.com/ipython/ipykernel/releases/tag/v6.25.0"
+    },
+    {
+      "id": "py312-numpy-old",
+      "title": "NumPy is too old for Python 3.12+",
+      "severity": "error",
+      "conditions": [
+        { "package": "python", "specifier": ">=3.12" },
+        { "package": "numpy", "specifier": "<1.26.0" }
+      ],
+      "symptom": "ModuleNotFoundError: No module named 'distutils' or C-extension import failure",
+      "explanation": "Python {python} removed distutils, and NumPy {numpy} predates Python 3.12 support. Upgrade NumPy to 1.26.0 or newer.",
+      "fix_packages": ["numpy>=1.26.0"],
+      "alternative_fix_packages": [],
+      "reference": "https://numpy.org/doc/stable/release/1.26.0-notes.html"
+    },
+    {
+      "id": "py312-pandas-old",
+      "title": "pandas is too old for Python 3.12+",
+      "severity": "error",
+      "conditions": [
+        { "package": "python", "specifier": ">=3.12" },
+        { "package": "pandas", "specifier": "<2.1.1" }
+      ],
+      "symptom": "ImportError or build errors on Python 3.12",
+      "explanation": "pandas {pandas} does not officially support Python {python}. Upgrade pandas to 2.1.1 or newer.",
+      "fix_packages": ["pandas>=2.1.1"],
+      "alternative_fix_packages": [],
+      "reference": "https://pandas.pydata.org/docs/whatsnew/v2.1.1.html"
+    },
+    {
+      "id": "py312-ipython-old",
+      "title": "IPython is too old for Python 3.12+",
+      "severity": "warning",
+      "conditions": [
+        { "package": "python", "specifier": ">=3.12" },
+        { "package": "ipython", "specifier": "<8.12.0" }
+      ],
+      "symptom": "Syntax/AST errors or traceback crashes inside notebook cells",
+      "explanation": "IPython {ipython} can hit AST/traceback bugs on Python {python}. Upgrade ipython to 8.18.0 or newer.",
+      "fix_packages": ["ipython>=8.18.0"],
+      "alternative_fix_packages": [],
+      "reference": "https://ipython.readthedocs.io/en/stable/whatsnew/version8.html"
+    },
+    {
+      "id": "py313-ipykernel-old",
+      "title": "ipykernel should be upgraded for Python 3.13+",
+      "severity": "warning",
+      "conditions": [
+        { "package": "python", "specifier": ">=3.13" },
+        { "package": "ipykernel", "specifier": "<6.29.5" }
+      ],
+      "symptom": "Kernel startup warnings or event loop issues on Python 3.13",
+      "explanation": "Python {python} needs ipykernel 6.29.5+ for full compatibility (currently installed: {ipykernel}).",
+      "fix_packages": ["ipykernel>=6.29.5"],
+      "alternative_fix_packages": [],
+      "reference": "https://github.com/ipython/ipykernel/releases"
+    },
+    {
+      "id": "py313-numpy-old",
+      "title": "NumPy is too old for Python 3.13+",
+      "severity": "error",
+      "conditions": [
+        { "package": "python", "specifier": ">=3.13" },
+        { "package": "numpy", "specifier": "<2.1.0" }
+      ],
+      "symptom": "ImportError or missing wheels on Python 3.13",
+      "explanation": "Official Python {python} support in NumPy starts at 2.1.0 (currently installed: {numpy}).",
+      "fix_packages": ["numpy>=2.1.0"],
+      "alternative_fix_packages": [],
+      "reference": "https://numpy.org/doc/stable/release/2.1.0-notes.html"
+    },
+    {
+      "id": "py313-pandas-old",
+      "title": "pandas is too old for Python 3.13+",
+      "severity": "error",
+      "conditions": [
+        { "package": "python", "specifier": ">=3.13" },
+        { "package": "pandas", "specifier": "<2.2.3" }
+      ],
+      "symptom": "ImportError or Cython errors when importing pandas on Python 3.13",
+      "explanation": "Official Python {python} support in pandas starts at 2.2.3 (currently installed: {pandas}).",
+      "fix_packages": ["pandas>=2.2.3"],
+      "alternative_fix_packages": [],
+      "reference": "https://pandas.pydata.org/docs/whatsnew/v2.2.3.html"
+    },
+    {
+      "id": "jupyter-client8-ipykernel-old",
+      "title": "jupyter_client 8+ conflicts with old ipykernel",
+      "severity": "error",
+      "conditions": [
+        { "package": "jupyter-client", "specifier": ">=8.0" },
+        { "package": "ipykernel", "specifier": "<6.20.0" }
+      ],
+      "symptom": "TypeError or kernel fails to connect in VSCode",
+      "explanation": "jupyter_client {jupyter-client} changed kernel provisioning APIs, which breaks ipykernel {ipykernel}. Upgrade ipykernel to 6.25.0+.",
+      "fix_packages": ["ipykernel>=6.25.0"],
+      "alternative_fix_packages": [],
+      "reference": "https://github.com/jupyter/jupyter_client/releases/tag/v8.0.0"
+    },
+    {
+      "id": "pyzmq26-jupyter-client-old",
+      "title": "pyzmq 26+ can cause socket hangs with older jupyter_client",
+      "severity": "warning",
+      "conditions": [
+        { "package": "pyzmq", "specifier": ">=26.0" },
+        { "package": "jupyter-client", "specifier": "<8.6.0" }
+      ],
+      "symptom": "Kernel dies or hangs silently on startup (especially on Windows)",
+      "explanation": "pyzmq {pyzmq} paired with jupyter_client {jupyter-client} can hit ZMQ/asyncio socket bugs. Upgrade jupyter_client to 8.6.0+.",
+      "fix_packages": ["jupyter-client>=8.6.0"],
+      "alternative_fix_packages": [],
+      "reference": "https://github.com/jupyter/jupyter_client/releases"
+    },
+    {
+      "id": "py38-eol-modern-ipykernel",
+      "title": "Python 3.8 is incompatible with ipykernel 6.29+",
+      "severity": "error",
+      "conditions": [
+        { "package": "python", "specifier": "<3.9" },
+        { "package": "ipykernel", "specifier": ">=6.29.0" }
+      ],
+      "symptom": "SyntaxError or ImportError when starting the Jupyter kernel",
+      "explanation": "ipykernel {ipykernel} dropped support for Python {python}. Pin ipykernel below 6.29 or switch to Python 3.10+.",
+      "fix_packages": ["ipykernel<6.29"],
+      "alternative_fix_packages": [],
+      "reference": "https://github.com/ipython/ipykernel/releases"
+    }
+  ]
+}
