@@ -1,30 +1,18 @@
-# Notebook Env Doctor
+# KernelDoc
 
 **Catch Python & Jupyter environment mismatches *before* you run a notebook cell — in plain English.**
 
-Notebook Env Doctor is a zero-dependency Python diagnostic CLI and VSCode extension built for junior developers, students, and anyone tired of cryptic errors like:
+KernelDoc is a zero-dependency Python CLI and VSCode extension built for junior developers and students tired of cryptic notebook errors like:
 
 - `ValueError: numpy.dtype size changed, may indicate binary incompatibility`
 - `ModuleNotFoundError: No module named 'pandas'` right after running `pip install pandas` (the "phantom venv" kernel mismatch)
-- VSCode silently falling back to a global Python because `ipykernel` wasn't installed in `.venv`
+- VSCode silently falling back to global Python because `ipykernel` wasn't installed in `.venv`
 
 ---
 
-## Why Notebook Env Doctor?
+## 30-Second Quick Start
 
-| Feature | Notebook Env Doctor | Existing Tools |
-|---|---|---|
-| **Runs inside VSCode automatically** | Checks when you open a `.ipynb` or change kernels | Standalone CLIs you have to remember to run |
-| **Plain-English diagnosis** | Tells you *what* broke and *why* without ABI/GLIBC jargon | Deep binary reports aimed at ML infra engineers |
-| **1-click fix command** | Targets the exact Python executable (`".venv/Scripts/python.exe" -m pip install ...`) | Generic suggestions or bare `pip install` |
-| **Works with any env manager** | `venv`, `conda`, `uv`, `poetry`, `pixi`, and global Python | Often tied to one tool (e.g. Pixi only) |
-| **Zero Python dependencies** | Pure Python 3.8+ standard library — never breaks your env | Can conflict with the environment you're trying to debug |
-
----
-
-## 60-Second Quick Start (for Junior Devs)
-
-### Option 1: One-Command Setup (Recommended)
+### 1. One-Command Setup (Recommended)
 
 **Windows (PowerShell):**
 ```powershell
@@ -33,52 +21,59 @@ Notebook Env Doctor is a zero-dependency Python diagnostic CLI and VSCode extens
 
 **macOS / Linux:**
 ```bash
-chmod +x setup.sh
-./setup.sh
+chmod +x setup.sh && ./setup.sh
 ```
 
-The setup script checks Python, installs `notebook-doctor`, runs the test suite, builds the VSCode extension (if Node.js is installed), and previews a simulated broken environment.
+That single script checks Python, installs `kerneldoc`, runs the tests, builds the VSCode extension (if Node.js is installed), and shows a live demo.
 
-### Option 2: Use the CLI Directly (Zero Dependencies)
+### 2. Run the CLI
 
 ```bash
-# Install in editable mode
-pip install -e .
+# Check your current project .venv & Jupyter kernel
+kerneldoc check
 
-# Check your current project environment & Jupyter kernel
-notebook-doctor check
+# Preview a simulated broken environment (safe, changes nothing)
+kerneldoc demo
 
-# Preview what a broken environment report looks like (safe simulation)
-notebook-doctor demo
+# List all Jupyter kernels and spot any pointing to deleted Pythons
+kerneldoc kernels
 
-# List all Jupyter kernelspecs and flag any pointing to deleted Pythons
-notebook-doctor kernels
-
-# Interactively fix issues (asks [y/N] before running anything)
-notebook-doctor check --fix
+# Interactively apply suggested fixes (asks [y/N] before running anything)
+kerneldoc check --fix
 ```
 
-> **Tip:** You don't even have to `pip install` it inside every virtual environment. Run it from your repo or point it at any `.venv` with `--python`:
+> **Zero-install option:** You don't even need to install KernelDoc into every virtual environment. Run it from this folder or point it at any `.venv`:
 > ```bash
-> notebook-doctor check --python path/to/.venv/Scripts/python.exe
+> kerneldoc check --python path/to/.venv/Scripts/python.exe
 > ```
 
-### Option 3: Try the VSCode Extension Locally
+### 3. Try the VSCode Extension
 
-1. Open this repository folder in VSCode.
-2. Make sure you ran `npm --prefix vscode-extension install` (or `setup.ps1` / `setup.sh`).
-3. Press **`F5`** to launch the **Extension Development Host** with `examples/sample_notebook.ipynb` open.
-4. Look at the bottom-right status bar (`Env OK` / `Env: X issue(s)`), or open the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`) and run:
-   - `Notebook Env Doctor: Check Current Notebook Environment`
-   - `Notebook Env Doctor: Preview Demo Report`
+1. Open this folder in VSCode (after running `setup.ps1` / `setup.sh`).
+2. Press **`F5`** to open the Extension Development Host with `examples/sample_notebook.ipynb`.
+3. Check the bottom-right status bar (`Env OK` / `Env: X issue(s)`), or open the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`) and run:
+   - `KernelDoc: Check Current Notebook Environment`
+   - `KernelDoc: Preview Demo Report`
+
+---
+
+## Why KernelDoc?
+
+| Feature | KernelDoc | Existing Tools |
+|---|---|---|
+| **Runs inside VSCode automatically** | Checks when you open a `.ipynb` or change kernels | Standalone CLIs you have to remember to run |
+| **Plain-English diagnosis** | Tells you *what* broke and *why* without ABI/GLIBC jargon | Deep binary reports aimed at ML infra engineers |
+| **1-click fix command** | Targets the exact Python path (`".venv/Scripts/python.exe" -m pip install ...`) | Generic suggestions or bare `pip install` |
+| **Works with any env manager** | `venv`, `conda`, `uv`, `poetry`, `pixi`, and global Python | Often tied to one tool (e.g. Pixi only) |
+| **Zero Python dependencies** | Pure Python 3.8+ standard library — never breaks your env | Can conflict with the environment you're trying to debug |
 
 ---
 
 ## Example Output
 
 ```text
-Notebook Env Doctor v0.1.0
---------------------------
+KernelDoc v0.1.0
+----------------
 Python:  3.12.4 (venv: .venv)
 Path:    C:\projects\data-101\.venv\Scripts\python.exe
 
@@ -95,25 +90,18 @@ Found 3 error(s) and 0 warning(s) in '.venv' (Python 3.12.4) [SIMULATED DEMO].
 
 ## What It Checks
 
-1. **Kernel vs. Workspace Interpreter Mismatch ("Phantom venv")**
-   Detects when your notebook's Jupyter kernel points to a different Python (e.g., global Python) than your workspace `.venv` / active terminal.
-2. **Missing `ipykernel` in Active Environment**
-   Flags when your `.venv` lacks `ipykernel`, preventing VSCode from silently falling back to another interpreter.
-3. **Stale / Broken Jupyter Kernelspecs**
-   Finds `kernel.json` entries pointing to Python executables that no longer exist.
-4. **Curated Real-World Package Conflicts (`src/notebook_doctor/rules/known_bad.json`)**
-   - NumPy 2.x vs older `pandas`, `matplotlib`, `scikit-learn`, `scipy`, `numba`, `torch`, `tensorflow`, `opencv-python`
-   - Python 3.12+ & 3.13+ incompatibilities (`ipykernel`, `numpy`, `pandas`, `ipython`)
-   - `jupyter_client` 8+ vs older `ipykernel`, `pyzmq` 26+ vs older `jupyter_client`, Python 3.8 EOL conflicts
-5. **Broken Package Dependencies**
-   Uses Python's built-in `importlib.metadata` to spot missing or mismatched required dependencies.
+1. **Kernel vs. Workspace Interpreter Mismatch ("Phantom venv")** — flags when your notebook's Jupyter kernel uses a different Python than your project `.venv`.
+2. **Missing `ipykernel`** — flags when your `.venv` has no `ipykernel`, preventing silent fallback to global Python.
+3. **Stale / Broken Jupyter Kernelspecs** — finds `kernel.json` entries pointing to deleted Python paths.
+4. **Curated Real-World Package Conflicts** ([`src/kerneldoc/rules/known_bad.json`](src/kerneldoc/rules/known_bad.json)) — NumPy 2.x vs older `pandas`, `matplotlib`, `scikit-learn`, `scipy`, `numba`, `torch`, `tensorflow`, `opencv-python`; Python 3.12+/3.13+ floors; `jupyter_client`/`ipykernel`/`pyzmq` issues.
+5. **Broken Package Dependencies** — scans `importlib.metadata` for missing or mismatched required dependencies.
 
 ---
 
 ## Project Structure
 
 ```text
-├── src/notebook_doctor/          # Zero-dependency Python diagnostic core & CLI
+├── src/kerneldoc/                # Zero-dependency Python diagnostic core & CLI
 │   ├── rules/known_bad.json      # Curated compatibility rules database
 │   ├── versioning.py             # Pure-stdlib PEP 440 parser & range matcher
 │   ├── inspector.py              # Interpreter probe & Jupyter kernelspec scanner
@@ -126,14 +114,14 @@ Found 3 error(s) and 0 warning(s) in '.venv' (Python 3.12.4) [SIMULATED DEMO].
 │   └── scripts/sync-python.js    # Syncs Python core into extension/bundled/
 ├── examples/sample_notebook.ipynb
 ├── setup.ps1 / setup.sh          # One-command onboarding scripts
-└── .github/workflows/ci.yml      # Cross-platform CI (Python 3.9–3.12 + TS extension)
+└── .github/workflows/ci.yml      # Cross-platform CI (Python 3.11–3.13 + TS extension)
 ```
 
 ---
 
 ## Contributing a New Compatibility Rule
 
-Adding a rule doesn't require touching Python or TypeScript code — just add an entry to [`src/notebook_doctor/rules/known_bad.json`](src/notebook_doctor/rules/known_bad.json) and run:
+Adding a rule doesn't require touching Python or TypeScript code — just add an entry to [`src/kerneldoc/rules/known_bad.json`](src/kerneldoc/rules/known_bad.json) and run:
 
 ```bash
 PYTHONPATH=src python -m unittest discover -s tests -v

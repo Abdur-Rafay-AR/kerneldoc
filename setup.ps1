@@ -1,73 +1,88 @@
 ﻿<#
 .SYNOPSIS
-    One-command setup for Notebook Env Doctor (Windows PowerShell).
+    One-command setup for KernelDoc (Windows PowerShell).
 .DESCRIPTION
-    Checks prerequisites, installs the zero-dependency CLI in editable mode,
-    builds the VSCode extension (if Node.js is installed), runs tests, and prints
-    next steps for junior developers.
+    Checks Python, installs the `kerneldoc` CLI, runs tests, builds the VSCode
+    extension (if Node.js is installed), and runs a quick demo.
 #>
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
+$Root = $PSScriptRoot
 
-Write-Host "=== Notebook Env Doctor: Setup ===" -ForegroundColor Cyan
+Write-Host "=== KernelDoc Setup ===" -ForegroundColor Cyan
 
-# 1. Check Python
-$pythonCmd = Get-Command python -ErrorAction SilentlyContinue
-if (-not $pythonCmd) {
-    $pythonCmd = Get-Command py -ErrorAction SilentlyContinue
+# 1. Find Python
+$pythonExe = $null
+foreach ($cmdName in @("python", "py")) {
+    $cmd = Get-Command $cmdName -ErrorAction SilentlyContinue
+    if ($cmd) {
+        $pythonExe = $cmd.Source
+        break
+    }
 }
-if (-not $pythonCmd) {
+
+if (-not $pythonExe) {
     Write-Host "[ERROR] Python 3.8+ was not found on PATH." -ForegroundColor Red
-    Write-Host "Install Python from https://www.python.org/downloads/ (check 'Add Python to PATH') and re-run this script."
+    Write-Host "Download Python from https://www.python.org/downloads/ (check 'Add Python to PATH') and re-run .\setup.ps1"
     exit 1
 }
 
-$pyVersion = & $pythonCmd.Source --version
-Write-Host "[OK] Found $pyVersion ($($pythonCmd.Source))" -ForegroundColor Green
+$pyVersion = & $pythonExe --version
+Write-Host "[OK] Found $pyVersion" -ForegroundColor Green
 
-# 2. Install CLI in editable mode (zero third-party runtime deps)
+# 2. Install kerneldoc CLI (zero third-party runtime dependencies)
 Write-Host ""
-Write-Host "Installing notebook-doctor CLI in editable mode..." -ForegroundColor Cyan
-$env:PYTHONPATH = Join-Path $PSScriptRoot "src"
-try {
-    & $pythonCmd.Source -m pip install --no-build-isolation -e . 2>$null
-    if ($LASTEXITCODE -ne 0) {
-        & $pythonCmd.Source -m pip install -e .
+Write-Host "Installing kerneldoc CLI..." -ForegroundColor Cyan
+$installedCli = $false
+& $pythonExe -m pip install --no-build-isolation -e $Root 2>$null | Out-Null
+if ($LASTEXITCODE -eq 0) {
+    $installedCli = $true
+} else {
+    & $pythonExe -m pip install -e $Root
+    if ($LASTEXITCODE -eq 0) {
+        $installedCli = $true
     }
-    Write-Host "[OK] Installed! You can now run 'notebook-doctor check'." -ForegroundColor Green
-} catch {
-    Write-Host "[WARN] Editable pip install skipped. You can still run directly with: python -m notebook_doctor" -ForegroundColor Yellow
 }
 
-# 3. Run Python unit tests
+if ($installedCli) {
+    Write-Host "[OK] Installed! You can run 'kerneldoc check' anywhere." -ForegroundColor Green
+} else {
+    Write-Host "[INFO] Could not install globally via pip; you can still run directly with:" -ForegroundColor Yellow
+    Write-Host "       `$env:PYTHONPATH=`"src`"; python -m kerneldoc check"
+}
+
+# 3. Run Python tests
 Write-Host ""
 Write-Host "Running Python tests..." -ForegroundColor Cyan
-& $pythonCmd.Source -m unittest discover -s tests -v
+$env:PYTHONPATH = Join-Path $Root "src"
+& $pythonExe -m unittest discover -s (Join-Path $Root "tests") -v
 if ($LASTEXITCODE -ne 0) {
     Write-Host "[ERROR] Python tests failed." -ForegroundColor Red
     exit 1
 }
 
-# 4. Build VSCode extension if Node.js is available
+# 4. Build VSCode extension if Node.js is installed
 Write-Host ""
 $npmCmd = Get-Command npm -ErrorAction SilentlyContinue
 if ($npmCmd) {
-    Write-Host "Found npm. Installing & building VSCode extension..." -ForegroundColor Cyan
-    npm --prefix vscode-extension install
-    npm --prefix vscode-extension test
+    Write-Host "Building VSCode extension..." -ForegroundColor Cyan
+    npm --prefix (Join-Path $Root "vscode-extension") install
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    npm --prefix (Join-Path $Root "vscode-extension") test
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host "[OK] VSCode extension built! Open this folder in VSCode and press F5 to try it." -ForegroundColor Green
 } else {
-    Write-Host "[INFO] Node.js/npm not found — skipping VSCode extension build (Python CLI is ready to use)." -ForegroundColor Yellow
+    Write-Host "[INFO] Node.js not found — skipped VSCode extension build (Python CLI is ready)." -ForegroundColor Yellow
 }
 
-# 5. Show a quick demo
+# 5. Preview demo
 Write-Host ""
-Write-Host "Previewing 'notebook-doctor demo':" -ForegroundColor Cyan
-& $pythonCmd.Source -m notebook_doctor demo
+Write-Host "Previewing 'kerneldoc demo':" -ForegroundColor Cyan
+& $pythonExe -m kerneldoc demo
 
 Write-Host ""
-Write-Host "=== Setup complete! ===" -ForegroundColor Green
-Write-Host "Try running:"
-Write-Host "  python -m notebook_doctor check      # Check your current environment"
-Write-Host "  python -m notebook_doctor kernels    # List Jupyter kernels"
-Write-Host "  Press F5 in VSCode                   # Launch Extension Development Host"
+Write-Host "=== Ready to go! ===" -ForegroundColor Green
+Write-Host "Next commands:"
+Write-Host "  kerneldoc check        # Check your current Python & Jupyter kernel"
+Write-Host "  kerneldoc kernels      # List all Jupyter kernels on your machine"
+Write-Host "  Press F5 in VSCode     # Launch the KernelDoc extension"
