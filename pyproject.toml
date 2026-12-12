@@ -34,6 +34,12 @@ dependencies = []
 [project.scripts]
 kerneldoc = "kerneldoc.cli:main"
 
+[project.urls]
+Homepage = "https://github.com/Abdur-Rafay-AR/kerneldoc"
+Repository = "https://github.com/Abdur-Rafay-AR/kerneldoc"
+Issues = "https://github.com/Abdur-Rafay-AR/kerneldoc/issues"
+"VS Code Extension" = "https://marketplace.visualstudio.com/items?itemName=AbdurRafay.kerneldoc-vscode"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
