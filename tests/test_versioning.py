@@ -2,7 +2,7 @@
 
 import unittest
 
-from notebook_doctor.versioning import ParsedVersion, matches_specifier, normalize_name
+from kerneldoc.versioning import ParsedVersion, matches_specifier, normalize_name
 
 
 class TestVersioning(unittest.TestCase):

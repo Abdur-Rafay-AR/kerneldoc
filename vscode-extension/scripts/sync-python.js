@@ -1,8 +1,8 @@
 const fs = require("fs");
 const path = require("path");
 
-const srcDir = path.resolve(__dirname, "..", "..", "src", "notebook_doctor");
-const destDir = path.resolve(__dirname, "..", "bundled", "notebook_doctor");
+const srcDir = path.resolve(__dirname, "..", "..", "src", "kerneldoc");
+const destDir = path.resolve(__dirname, "..", "bundled", "kerneldoc");
 
 function copyRecursive(src, dst) {
   if (!fs.existsSync(src)) {

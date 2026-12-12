@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Run Notebook Env Doctor Extension",
+      "name": "Run KernelDoc Extension",
       "type": "extensionHost",
       "request": "launch",
       "args": [

@@ -6,13 +6,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from notebook_doctor.checker import (
+from kerneldoc.checker import (
     build_install_command,
     diagnose_environment,
     evaluate_rules,
     load_rules,
 )
-from notebook_doctor.inspector import (
+from kerneldoc.inspector import (
     EnvironmentInfo,
     KernelSpecInfo,
     MissingDependency,
@@ -109,9 +109,9 @@ class TestRulesAndChecker(unittest.TestCase):
                 return global_kernel
             return ws_env
 
-        with patch("notebook_doctor.checker.discover_workspace_envs", return_value=[Path(ws_env.executable)]), \
-             patch("notebook_doctor.checker.discover_kernelspecs", return_value=[]), \
-             patch("notebook_doctor.checker.inspect_python", side_effect=fake_inspect):
+        with patch("kerneldoc.checker.discover_workspace_envs", return_value=[Path(ws_env.executable)]), \
+             patch("kerneldoc.checker.discover_kernelspecs", return_value=[]), \
+             patch("kerneldoc.checker.inspect_python", side_effect=fake_inspect):
             report = diagnose_environment(kernel_python=global_kernel.executable)
 
         self.assertEqual(report.status, "error")
@@ -127,9 +127,9 @@ class TestRulesAndChecker(unittest.TestCase):
                 MissingDependency(required_by="pandas", dependency="numpy", specifier=">=1.26.0")
             ],
         )
-        with patch("notebook_doctor.checker.discover_workspace_envs", return_value=[Path(env.executable)]), \
-             patch("notebook_doctor.checker.discover_kernelspecs", return_value=[]), \
-             patch("notebook_doctor.checker.inspect_python", return_value=env):
+        with patch("kerneldoc.checker.discover_workspace_envs", return_value=[Path(env.executable)]), \
+             patch("kerneldoc.checker.discover_kernelspecs", return_value=[]), \
+             patch("kerneldoc.checker.inspect_python", return_value=env):
             report = diagnose_environment()
 
         self.assertEqual(report.status, "error")

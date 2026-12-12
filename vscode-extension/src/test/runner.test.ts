@@ -14,7 +14,7 @@ test("buildDoctorArgs builds check flags cleanly", () => {
   });
   assert.deepStrictEqual(args, [
     "-m",
-    "notebook_doctor",
+    "kerneldoc",
     "check",
     "--json",
     "--python",
@@ -37,6 +37,6 @@ test("runDoctorCheck executes demo via bundled Python core", async () => {
   assert.ok(report.issues[0].fix_command);
 
   const html = renderReportHtml(report);
-  assert.ok(html.includes("Notebook Env Doctor"));
+  assert.ok(html.includes("KernelDoc"));
   assert.ok(html.includes("Run Fix in Terminal"));
 });

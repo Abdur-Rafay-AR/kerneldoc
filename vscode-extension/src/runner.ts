@@ -5,9 +5,9 @@ import { CheckOptions, DiagnosticReport } from "./types";
 
 export function buildDoctorArgs(options: CheckOptions): string[] {
   if (options.demo) {
-    return ["-m", "notebook_doctor", "demo", "--json"];
+    return ["-m", "kerneldoc", "demo", "--json"];
   }
-  const args = ["-m", "notebook_doctor", "check", "--json"];
+  const args = ["-m", "kerneldoc", "check", "--json"];
   if (options.pythonExecutable) {
     args.push("--python", options.pythonExecutable);
   }
@@ -38,15 +38,15 @@ export function getCandidateLaunchers(preferredPython?: string): string[] {
 
 export function resolveBundledDir(extensionRoot: string): string {
   const bundled = path.join(extensionRoot, "bundled");
-  if (fs.existsSync(path.join(bundled, "notebook_doctor"))) {
+  if (fs.existsSync(path.join(bundled, "kerneldoc"))) {
     return bundled;
   }
   const devSrc = path.resolve(extensionRoot, "..", "src");
-  if (fs.existsSync(path.join(devSrc, "notebook_doctor"))) {
+  if (fs.existsSync(path.join(devSrc, "kerneldoc"))) {
     return devSrc;
   }
   throw new Error(
-    `Could not locate bundled notebook_doctor Python package under ${extensionRoot}`
+    `Could not locate bundled kerneldoc Python package under ${extensionRoot}`
   );
 }
 
@@ -71,7 +71,7 @@ function execFileAsync(
           reject(err);
           return;
         }
-        // notebook-doctor returns exit code 1 when issues are found, still printing JSON
+        // kerneldoc returns exit code 1 when issues are found, still printing JSON
         if (typeof execErr.code === "number" && stdout && stdout.trim().startsWith("{")) {
           resolve({ stdout, stderr, code: execErr.code });
           return;

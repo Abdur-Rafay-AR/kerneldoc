@@ -1,4 +1,4 @@
-"""Allow `python -m notebook_doctor` execution."""
+"""Allow `python -m kerneldoc` execution."""
 
 import sys
 from .cli import main

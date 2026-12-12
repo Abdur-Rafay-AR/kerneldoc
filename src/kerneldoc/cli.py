@@ -1,4 +1,4 @@
-"""Command-line interface for Notebook Env Doctor."""
+"""Command-line interface for KernelDoc."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def format_report(report: DiagnosticReport, use_color: bool = False) -> str:
     lines: List[str] = []
     py = report.python
 
-    header = f"Notebook Env Doctor v{__version__}"
+    header = f"KernelDoc v{__version__}"
     lines.append(_paint(header, "1;36", use_color))
     lines.append("-" * len(header))
     lines.append(
@@ -209,7 +209,7 @@ def _cmd_demo(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="notebook-doctor",
+        prog="kerneldoc",
         description="Check Python & Jupyter notebook environments for mismatches in plain English.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")

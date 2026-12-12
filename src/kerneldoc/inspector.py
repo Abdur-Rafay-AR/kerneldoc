@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional
 from .versioning import matches_specifier, normalize_name
 
 # Self-contained stdlib probe executed inside any target Python interpreter
-# (even environments where notebook-doctor itself is NOT installed).
+# (even environments where kerneldoc itself is NOT installed).
 _PROBE_SCRIPT = r"""
 import importlib.metadata as md
 import json

@@ -27,8 +27,8 @@ jobs:
         env:
           PYTHONPATH: src
         run: |
-          python -m notebook_doctor demo --json
-          python -m notebook_doctor rules --json
+          python -m kerneldoc demo --json
+          python -m kerneldoc rules --json
 
   vscode-extension-tests:
     runs-on: ubuntu-latest

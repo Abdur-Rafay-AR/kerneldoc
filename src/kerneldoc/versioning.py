@@ -1,6 +1,6 @@
 """Pure-stdlib PEP 440 version parsing and specifier matching.
 
-Avoids requiring `packaging` so Notebook Env Doctor has zero third-party
+Avoids requiring `packaging` so KernelDoc has zero third-party
 dependencies and can inspect any Python environment safely.
 """
 

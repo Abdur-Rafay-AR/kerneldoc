@@ -1,4 +1,4 @@
-"""Tests for the notebook-doctor CLI."""
+"""Tests for the kerneldoc CLI."""
 
 import io
 import json
@@ -6,8 +6,8 @@ import unittest
 from contextlib import redirect_stdout
 from unittest.mock import patch
 
-from notebook_doctor.checker import DiagnosticIssue, DiagnosticReport
-from notebook_doctor.cli import main
+from kerneldoc.checker import DiagnosticIssue, DiagnosticReport
+from kerneldoc.cli import main
 
 
 class TestCli(unittest.TestCase):
@@ -62,7 +62,7 @@ class TestCli(unittest.TestCase):
                 )
             ],
         )
-        with patch("notebook_doctor.cli.diagnose_environment", return_value=warn_report):
+        with patch("kerneldoc.cli.diagnose_environment", return_value=warn_report):
             buf1 = io.StringIO()
             with redirect_stdout(buf1):
                 self.assertEqual(main(["check", "--json"]), 0)

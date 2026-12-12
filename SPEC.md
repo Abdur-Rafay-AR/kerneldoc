@@ -1,4 +1,4 @@
-# Notebook Env Doctor
+# KernelDoc
 
 *A VSCode-integrated, junior-dev-friendly Python/Jupyter environment compatibility checker*
 
@@ -24,11 +24,11 @@ Reviewing the original v1/v2 split revealed three critical design improvements n
 
 1. **VSCode integration belongs in v1, not deferred to v2.**
    The core differentiator is diagnosing *before* you run a cell inside VSCode without having to remember a CLI command. Deferring VSCode to v2 would ship the exact UX flaw we criticized in existing tools.
-   **Refinement:** Build *both* a standalone Python CLI (`notebook-doctor`) and a lightweight VSCode extension (`Notebook Env Doctor`) backed by the exact same diagnostic engine.
+   **Refinement:** Build *both* a standalone Python CLI (`kerneldoc`) and a lightweight VSCode extension (`KernelDoc`) backed by the exact same diagnostic engine.
 
 2. **Zero third-party Python dependencies for the diagnostic core.**
-   If `notebook-doctor` depends on `packaging`, `rich`, `tomli`, or `pydantic`, installing it into a student's broken environment can fail or mutate their packages.
-   **Refinement:** Pure Python 3.8+ standard library only (`json`, `importlib.metadata`, `subprocess`, `pathlib`, `re`). Because it uses zero third-party packages, the VSCode extension can bundle and run the probe directly against *any* Python interpreter path without requiring the user to `pip install notebook-doctor` in every virtual environment.
+   If `kerneldoc` depends on `packaging`, `rich`, `tomli`, or `pydantic`, installing it into a student's broken environment can fail or mutate their packages.
+   **Refinement:** Pure Python 3.8+ standard library only (`json`, `importlib.metadata`, `subprocess`, `pathlib`, `re`). Because it uses zero third-party packages, the VSCode extension can bundle and run the probe directly against *any* Python interpreter path without requiring the user to `pip install kerneldoc` in every virtual environment.
 
 3. **Include the "Phantom Interpreter" & "Missing `ipykernel`" checks from day one.**
    In practice, junior devs hit two failures as often as NumPy/pandas ABI breaks:
@@ -38,7 +38,7 @@ Reviewing the original v1/v2 split revealed three critical design improvements n
 
 ## Core Architecture
 
-1. **Zero-Dependency Diagnostic Core & CLI (`src/notebook_doctor/`)**
+1. **Zero-Dependency Diagnostic Core & CLI (`src/kerneldoc/`)**
    - Pure-stdlib PEP 440 version parser & range matcher (`versioning.py`).
    - Environment & kernel inspector (`inspector.py`) that probes any target Python interpreter via a self-contained stdlib script, detects env managers (`venv`, `conda`, `uv`, `poetry`, `pixi`, `global`), discovers Jupyter `kernelspec` (`kernel.json`) paths, and checks `importlib.metadata` dependency integrity.
    - Curated compatibility database (`rules/known_bad.json`) covering real-world breaks:
@@ -47,7 +47,7 @@ Reviewing the original v1/v2 split revealed three critical design improvements n
      - Python 3.13+ package compatibility floors
      - Python <3.9 EOL package mismatches
      - `ipykernel` vs `jupyter_client` / `traitlets` / `pyzmq` issues
-   - Plain-English CLI (`notebook-doctor check`, `kernels`, `rules`, `demo`, `--json`, `--fix`).
+   - Plain-English CLI (`kerneldoc check`, `kernels`, `rules`, `demo`, `--json`, `--fix`).
 
 2. **VSCode Extension (`vscode-extension/`)**
    - Automatically checks the environment when opening a `.ipynb` notebook, switching notebook editors, or selecting/changing a kernel (integrates with `vscode.notebooks` + `ms-toolsai.jupyter` API when available, with automatic workspace `.venv` / `kernelspec` fallback).
@@ -57,7 +57,7 @@ Reviewing the original v1/v2 split revealed three critical design improvements n
 3. **Junior-Dev-Friendly Onboarding**
    - One-command setup scripts (`setup.ps1` for Windows, `setup.sh` for macOS/Linux).
    - Ready-to-run `.vscode/launch.json` (`F5` to launch Extension Development Host) and `.vscode/tasks.json`.
-   - Interactive `notebook-doctor demo` mode so new contributors can see a simulated broken environment caught in 5 seconds without breaking their own Python install.
+   - Interactive `kerneldoc demo` mode so new contributors can see a simulated broken environment caught in 5 seconds without breaking their own Python install.
 
 ## Out of Scope for V1 (Future Roadmap)
 

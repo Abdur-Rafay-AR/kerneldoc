@@ -98,7 +98,7 @@ function updateDiagnostics(
       ? `${issue.title} — ${issue.explanation} (Fix: ${issue.fix_command})`
       : `${issue.title} — ${issue.explanation}`;
     const d = new vscode.Diagnostic(range, msg, severity);
-    d.source = "Notebook Env Doctor";
+    d.source = "KernelDoc";
     return d;
   });
   diagnosticCollection.set(targetUri, diags);
@@ -106,8 +106,8 @@ function updateDiagnostics(
 
 function runCommandInTerminal(command: string): void {
   const term =
-    vscode.window.terminals.find((t) => t.name === "Notebook Env Doctor") ||
-    vscode.window.createTerminal("Notebook Env Doctor");
+    vscode.window.terminals.find((t) => t.name === "KernelDoc") ||
+    vscode.window.createTerminal("KernelDoc");
   term.show(true);
   term.sendText(command, true);
 }
@@ -118,8 +118,8 @@ function showOrUpdatePanel(
 ): void {
   if (!reportPanel) {
     reportPanel = vscode.window.createWebviewPanel(
-      "notebookEnvDoctorReport",
-      "Notebook Env Doctor",
+      "kerneldocReport",
+      "KernelDoc",
       vscode.ViewColumn.Beside,
       { enableScripts: true }
     );
@@ -156,7 +156,7 @@ async function maybeNotify(
   forceNotify: boolean
 ): Promise<void> {
   const showNotifs = vscode.workspace
-    .getConfiguration("notebookDoctor")
+    .getConfiguration("kerneldoc")
     .get<boolean>("showNotifications", true);
   if (!showNotifs && !forceNotify) {
     return;
@@ -164,7 +164,7 @@ async function maybeNotify(
 
   if (report.issues.length === 0) {
     if (forceNotify) {
-      vscode.window.showInformationMessage(`Notebook Env Doctor: ${report.summary}`);
+      vscode.window.showInformationMessage(`KernelDoc: ${report.summary}`);
     }
     return;
   }
@@ -189,7 +189,7 @@ async function maybeNotify(
       : vscode.window.showWarningMessage;
 
   const choice = await picker(
-    `Notebook Env Doctor: ${primary.title}`,
+    `KernelDoc: ${primary.title}`,
     ...actions
   );
 
@@ -213,7 +213,7 @@ async function runCheckForActiveContext(
     vscode.workspace.workspaceFolders?.[0];
   const workspacePath = folder?.uri.fsPath;
   const configuredPy = vscode.workspace
-    .getConfiguration("notebookDoctor")
+    .getConfiguration("kerneldoc")
     .get<string>("pythonPath", "")
     .trim();
 
@@ -241,11 +241,11 @@ async function runCheckForActiveContext(
     }
     await maybeNotify(context, notebook, report, interactive);
   } catch (err) {
-    statusBarItem.text = "$(warning) Env Doctor Error";
+    statusBarItem.text = "$(warning) KernelDoc Error";
     statusBarItem.tooltip = String(err);
     statusBarItem.show();
     if (interactive) {
-      vscode.window.showErrorMessage(`Notebook Env Doctor failed: ${String(err)}`);
+      vscode.window.showErrorMessage(`KernelDoc failed: ${String(err)}`);
     }
   }
 }
@@ -254,21 +254,21 @@ export function activate(context: vscode.ExtensionContext): void {
   bundledDir = resolveBundledDir(context.extensionPath);
 
   diagnosticCollection = vscode.languages.createDiagnosticCollection(
-    "notebook-env-doctor"
+    "kerneldoc"
   );
   statusBarItem = vscode.window.createStatusBarItem(
     vscode.StatusBarAlignment.Right,
     100
   );
-  statusBarItem.command = "notebookDoctor.showDetails";
+  statusBarItem.command = "kerneldoc.showDetails";
 
   context.subscriptions.push(diagnosticCollection, statusBarItem);
 
   context.subscriptions.push(
-    vscode.commands.registerCommand("notebookDoctor.check", async () => {
+    vscode.commands.registerCommand("kerneldoc.check", async () => {
       await runCheckForActiveContext(context, true);
     }),
-    vscode.commands.registerCommand("notebookDoctor.showDetails", async () => {
+    vscode.commands.registerCommand("kerneldoc.showDetails", async () => {
       if (!latestReport) {
         await runCheckForActiveContext(context, false);
       }
@@ -276,20 +276,20 @@ export function activate(context: vscode.ExtensionContext): void {
         showOrUpdatePanel(context, latestReport);
       }
     }),
-    vscode.commands.registerCommand("notebookDoctor.showDemo", async () => {
+    vscode.commands.registerCommand("kerneldoc.showDemo", async () => {
       const report = await runDoctorCheck({ bundledDir, demo: true });
       latestReport = report;
       updateStatusBar(report);
       showOrUpdatePanel(context, report);
     }),
-    vscode.commands.registerCommand("notebookDoctor.runPrimaryFix", async () => {
+    vscode.commands.registerCommand("kerneldoc.runPrimaryFix", async () => {
       if (!latestReport) {
         await runCheckForActiveContext(context, false);
       }
       const fixCmd = latestReport?.issues.find((i) => i.fix_command)?.fix_command;
       if (!fixCmd) {
         vscode.window.showInformationMessage(
-          "Notebook Env Doctor: No fix command needed right now."
+          "KernelDoc: No fix command needed right now."
         );
         return;
       }
@@ -299,7 +299,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const autoCheck = () =>
     vscode.workspace
-      .getConfiguration("notebookDoctor")
+      .getConfiguration("kerneldoc")
       .get<boolean>("autoCheckOnOpen", true);
 
   context.subscriptions.push(

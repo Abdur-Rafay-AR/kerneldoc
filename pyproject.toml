@@ -3,7 +3,7 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "notebook-env-doctor"
+name = "kerneldoc"
 version = "0.1.0"
 description = "A VSCode-integrated, junior-dev-friendly Python/Jupyter environment compatibility checker"
 readme = "README.md"
@@ -32,13 +32,13 @@ classifiers = [
 dependencies = []
 
 [project.scripts]
-notebook-doctor = "notebook_doctor.cli:main"
+kerneldoc = "kerneldoc.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-notebook_doctor = ["rules/*.json"]
+kerneldoc = ["rules/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
