@@ -2,7 +2,8 @@ const fs = require("fs");
 const path = require("path");
 
 const srcDir = path.resolve(__dirname, "..", "..", "src", "kerneldoc");
-const destDir = path.resolve(__dirname, "..", "bundled", "kerneldoc");
+const bundledRoot = path.resolve(__dirname, "..", "bundled");
+const destDir = path.join(bundledRoot, "kerneldoc");
 
 function copyRecursive(src, dst) {
   if (!fs.existsSync(src)) {
@@ -23,8 +24,8 @@ function copyRecursive(src, dst) {
   }
 }
 
-if (fs.existsSync(destDir)) {
-  fs.rmSync(destDir, { recursive: true, force: true });
+if (fs.existsSync(bundledRoot)) {
+  fs.rmSync(bundledRoot, { recursive: true, force: true });
 }
 copyRecursive(srcDir, destDir);
 console.log(`Synced Python diagnostic core to ${destDir}`);
