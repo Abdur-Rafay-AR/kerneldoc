@@ -1,5 +1,5 @@
 {
-  "name": "kerneldoc",
+  "name": "kerneldoc-vscode",
   "displayName": "KernelDoc",
   "description": "Plain-English Python & Jupyter notebook environment compatibility checker right inside VSCode.",
   "version": "0.1.0",
