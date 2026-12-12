@@ -1,6 +1,6 @@
 {
   "name": "kerneldoc-vscode",
-  "displayName": "KernelDoc",
+  "displayName": "KernelDoc for Jupyter",
   "description": "Plain-English Python & Jupyter notebook environment compatibility checker right inside VSCode.",
   "version": "0.1.0",
   "publisher": "AbdurRafay",
