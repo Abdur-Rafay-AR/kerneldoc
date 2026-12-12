@@ -1,0 +1,90 @@
+{
+  "name": "notebook-env-doctor",
+  "displayName": "Notebook Env Doctor",
+  "description": "Plain-English Python & Jupyter notebook environment compatibility checker right inside VSCode.",
+  "version": "0.1.0",
+  "publisher": "Abdur-Rafay-AR",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Notebooks",
+    "Linters",
+    "Education"
+  ],
+  "keywords": [
+    "jupyter",
+    "notebook",
+    "python",
+    "ipykernel",
+    "venv",
+    "environment"
+  ],
+  "activationEvents": [
+    "onNotebook:jupyter-notebook",
+    "onCommand:notebookDoctor.check",
+    "onCommand:notebookDoctor.showDetails",
+    "onCommand:notebookDoctor.showDemo"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "notebookDoctor.check",
+        "title": "Notebook Env Doctor: Check Current Notebook Environment"
+      },
+      {
+        "command": "notebookDoctor.showDetails",
+        "title": "Notebook Env Doctor: Open Diagnostic Report"
+      },
+      {
+        "command": "notebookDoctor.showDemo",
+        "title": "Notebook Env Doctor: Preview Demo Report"
+      },
+      {
+        "command": "notebookDoctor.runPrimaryFix",
+        "title": "Notebook Env Doctor: Run Suggested Fix in Terminal"
+      }
+    ],
+    "menus": {
+      "notebook/toolbar": [
+        {
+          "command": "notebookDoctor.check",
+          "group": "navigation@100"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Notebook Env Doctor",
+      "properties": {
+        "notebookDoctor.autoCheckOnOpen": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically check environment compatibility when opening a notebook or switching kernels."
+        },
+        "notebookDoctor.pythonPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional fallback Python executable used to run the diagnostic probe."
+        },
+        "notebookDoctor.showNotifications": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show a popup notification with a 1-click fix button when issues are detected."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "sync-python": "node scripts/sync-python.js",
+    "compile": "npm run sync-python && tsc -p ./",
+    "watch": "npm run sync-python && tsc -watch -p ./",
+    "test": "npm run compile && node --test out/test/*.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.4.0"
+  }
+}
