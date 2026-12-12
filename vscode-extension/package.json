@@ -2,7 +2,7 @@
   "name": "kerneldoc-vscode",
   "displayName": "KernelDoc for Jupyter",
   "description": "Plain-English Python & Jupyter notebook environment compatibility checker right inside VSCode.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "AbdurRafay",
   "license": "MIT",
   "icon": "media/icon.png",
