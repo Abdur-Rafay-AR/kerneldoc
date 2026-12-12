@@ -1,6 +1,6 @@
 # KernelDoc
 
-**Catch Python & Jupyter environment mismatches *before* you run a notebook cell — in plain English.**
+**Catch Python & Jupyter environment mismatches *before* you run a notebook cell, in plain English.**
 
 KernelDoc is a zero-dependency Python CLI and VSCode extension built for junior developers and students tired of cryptic notebook errors like:
 
@@ -65,7 +65,7 @@ kerneldoc check --fix
 | **Plain-English diagnosis** | Tells you *what* broke and *why* without ABI/GLIBC jargon | Deep binary reports aimed at ML infra engineers |
 | **1-click fix command** | Targets the exact Python path (`".venv/Scripts/python.exe" -m pip install ...`) | Generic suggestions or bare `pip install` |
 | **Works with any env manager** | `venv`, `conda`, `uv`, `poetry`, `pixi`, and global Python | Often tied to one tool (e.g. Pixi only) |
-| **Zero Python dependencies** | Pure Python 3.8+ standard library — never breaks your env | Can conflict with the environment you're trying to debug |
+| **Zero Python dependencies** | Pure Python 3.8+ standard library (never breaks your env) | Can conflict with the environment you're trying to debug |
 
 ---
 
@@ -90,11 +90,11 @@ Found 3 error(s) and 0 warning(s) in '.venv' (Python 3.12.4) [SIMULATED DEMO].
 
 ## What It Checks
 
-1. **Kernel vs. Workspace Interpreter Mismatch ("Phantom venv")** — flags when your notebook's Jupyter kernel uses a different Python than your project `.venv`.
-2. **Missing `ipykernel`** — flags when your `.venv` has no `ipykernel`, preventing silent fallback to global Python.
-3. **Stale / Broken Jupyter Kernelspecs** — finds `kernel.json` entries pointing to deleted Python paths.
-4. **Curated Real-World Package Conflicts** ([`src/kerneldoc/rules/known_bad.json`](src/kerneldoc/rules/known_bad.json)) — NumPy 2.x vs older `pandas`, `matplotlib`, `scikit-learn`, `scipy`, `numba`, `torch`, `tensorflow`, `opencv-python`; Python 3.12+/3.13+ floors; `jupyter_client`/`ipykernel`/`pyzmq` issues.
-5. **Broken Package Dependencies** — scans `importlib.metadata` for missing or mismatched required dependencies.
+1. **Kernel vs. Workspace Interpreter Mismatch ("Phantom venv")**: flags when your notebook's Jupyter kernel uses a different Python than your project `.venv`.
+2. **Missing `ipykernel`**: flags when your `.venv` has no `ipykernel`, preventing silent fallback to global Python.
+3. **Stale / Broken Jupyter Kernelspecs**: finds `kernel.json` entries pointing to deleted Python paths.
+4. **Curated Real-World Package Conflicts** ([`src/kerneldoc/rules/known_bad.json`](src/kerneldoc/rules/known_bad.json)): NumPy 2.x vs older `pandas`, `matplotlib`, `scikit-learn`, `scipy`, `numba`, `torch`, `tensorflow`, `opencv-python`; Python 3.12+/3.13+ floors; `jupyter_client`/`ipykernel`/`pyzmq` issues.
+5. **Broken Package Dependencies**: scans `importlib.metadata` for missing or mismatched required dependencies.
 
 ---
 
@@ -121,7 +121,7 @@ Found 3 error(s) and 0 warning(s) in '.venv' (Python 3.12.4) [SIMULATED DEMO].
 
 ## Contributing a New Compatibility Rule
 
-Adding a rule doesn't require touching Python or TypeScript code — just add an entry to [`src/kerneldoc/rules/known_bad.json`](src/kerneldoc/rules/known_bad.json) and run:
+Adding a rule doesn't require touching Python or TypeScript code: just add an entry to [`src/kerneldoc/rules/known_bad.json`](src/kerneldoc/rules/known_bad.json) and run:
 
 ```bash
 PYTHONPATH=src python -m unittest discover -s tests -v

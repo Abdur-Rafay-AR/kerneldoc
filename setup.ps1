@@ -72,7 +72,7 @@ if ($npmCmd) {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host "[OK] VSCode extension built! Open this folder in VSCode and press F5 to try it." -ForegroundColor Green
 } else {
-    Write-Host "[INFO] Node.js not found — skipped VSCode extension build (Python CLI is ready)." -ForegroundColor Yellow
+    Write-Host "[INFO] Node.js not found; skipped VSCode extension build (Python CLI is ready)." -ForegroundColor Yellow
 }
 
 # 5. Preview demo

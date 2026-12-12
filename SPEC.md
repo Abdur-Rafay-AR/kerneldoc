@@ -4,15 +4,15 @@
 
 ## Problem
 
-Python notebook users (especially in VSCode) frequently hit cryptic runtime errors caused by version mismatches between the Python interpreter, the Jupyter kernel, and installed packages (`numpy`, `pandas`, `ipykernel`, etc.) — e.g. `ImportError: numpy.dtype size changed`, a kernel silently using the wrong interpreter (`ModuleNotFoundError` right after `pip install`), or `ipykernel` being missing or incompatible with the selected Python version.
+Python notebook users (especially in VSCode) frequently hit cryptic runtime errors caused by version mismatches between the Python interpreter, the Jupyter kernel, and installed packages (`numpy`, `pandas`, `ipykernel`, etc.), such as `ImportError: numpy.dtype size changed`, a kernel silently using the wrong interpreter (`ModuleNotFoundError` right after `pip install`), or `ipykernel` being missing or incompatible with the selected Python version.
 
 Existing tools solve pieces of this but not the whole problem:
 
-- **PyBinaryGuard / compatibillabuddy** — deep binary/ABI/CUDA diagnosis, but standalone CLIs you must remember to run manually. Built for ML infra power users, not beginners.
-- **Pixi VSCode extension** — fixes kernel-selection issues, but only for people using Pixi specifically as their environment manager.
-- **VSCode's own Jupyter extension** — discovers and lists kernels, but does not validate whether a kernel's packages are actually compatible with each other or match the workspace's active `.venv`.
+- **PyBinaryGuard / compatibillabuddy**: deep binary/ABI/CUDA diagnosis, but standalone CLIs you must remember to run manually. Built for ML infra power users, not beginners.
+- **Pixi VSCode extension**: fixes kernel-selection issues, but only for people using Pixi specifically as their environment manager.
+- **VSCode's own Jupyter extension**: discovers and lists kernels, but does not validate whether a kernel's packages are actually compatible with each other or match the workspace's active `.venv`.
 
-**The gap:** no tool sits inside the actual VSCode notebook/kernel-selection moment, works regardless of env manager (`venv`, `conda`, `uv`, `poetry`, `pixi`, global), and explains mismatches in plain language a junior developer can act on immediately — not a GLIBC/ABI report, but *"your numpy (2.1.0) and pandas (2.0.3) don't work together — run this one command."*
+**The gap:** no tool sits inside the actual VSCode notebook/kernel-selection moment, works regardless of env manager (`venv`, `conda`, `uv`, `poetry`, `pixi`, global), and explains mismatches in plain language a junior developer can act on immediately: not a GLIBC/ABI report, but *"your numpy (2.1.0) and pandas (2.0.3) don't work together. Run this one command."*
 
 ## Target User
 

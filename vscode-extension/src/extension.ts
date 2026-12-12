@@ -65,13 +65,13 @@ function updateStatusBar(report: DiagnosticReport): void {
     statusBarItem.backgroundColor = undefined;
   } else if (report.status === "warning") {
     statusBarItem.text = `$(warning) Env: ${report.issues.length} warning(s)`;
-    statusBarItem.tooltip = `${report.summary} — Click to view fix`;
+    statusBarItem.tooltip = `${report.summary} (Click to view fix)`;
     statusBarItem.backgroundColor = new vscode.ThemeColor(
       "statusBarItem.warningBackground"
     );
   } else {
     statusBarItem.text = `$(error) Env: ${report.issues.length} issue(s)`;
-    statusBarItem.tooltip = `${report.summary} — Click to view fix`;
+    statusBarItem.tooltip = `${report.summary} (Click to view fix)`;
     statusBarItem.backgroundColor = new vscode.ThemeColor(
       "statusBarItem.errorBackground"
     );
@@ -95,8 +95,8 @@ function updateDiagnostics(
         ? vscode.DiagnosticSeverity.Error
         : vscode.DiagnosticSeverity.Warning;
     const msg = issue.fix_command
-      ? `${issue.title} — ${issue.explanation} (Fix: ${issue.fix_command})`
-      : `${issue.title} — ${issue.explanation}`;
+      ? `${issue.title}: ${issue.explanation} (Fix: ${issue.fix_command})`
+      : `${issue.title}: ${issue.explanation}`;
     const d = new vscode.Diagnostic(range, msg, severity);
     d.source = "KernelDoc";
     return d;
