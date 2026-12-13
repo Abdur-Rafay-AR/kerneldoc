@@ -1,17 +1,34 @@
 <div align="center">
   <img src="vscode-extension/media/icon.png" alt="KernelDoc logo" width="120" />
+
   <h1>KernelDoc</h1>
-  <p><strong>Catch Python &amp; Jupyter environment mismatches <em>before</em> you run a notebook cell, in plain English.</strong></p>
 
   <p>
-    <a href="https://pypi.org/project/kerneldoc/"><img src="https://img.shields.io/pypi/v/kerneldoc.svg" alt="PyPI version" /></a>
-    <a href="https://pepy.tech/projects/kerneldoc"><img src="https://static.pepy.tech/badge/kerneldoc" alt="PyPI Downloads" /></a>
-    <a href="https://marketplace.visualstudio.com/items?itemName=AbdurRafay.kerneldoc-vscode"><img src="https://img.shields.io/visual-studio-marketplace/v/AbdurRafay.kerneldoc-vscode?label=VS%20Code%20Marketplace" alt="VS Code Marketplace" /></a>
-    <a href="https://github.com/Abdur-Rafay-AR/kerneldoc/actions/workflows/ci.yml"><img src="https://github.com/Abdur-Rafay-AR/kerneldoc/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-    <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.8%2B-blue.svg" alt="Python 3.8+" /></a>
-    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT" /></a>
+    <strong>Catch Python &amp; Jupyter environment mismatches <em>before</em> you run a notebook cell, in plain English.</strong>
+  </p>
+
+  <p>
+    <a href="https://pypi.org/project/kerneldoc/">
+      <img src="https://img.shields.io/pypi/v/kerneldoc.svg" alt="PyPI version" />
+    </a>
+    <a href="https://pepy.tech/projects/kerneldoc">
+      <img src="https://static.pepy.tech/personalized-badge/kerneldoc?period=total&amp;units=INTERNATIONAL_SYSTEM&amp;left_color=BLACK&amp;right_color=GREEN&amp;left_text=downloads" alt="PyPI Downloads" />
+    </a>
+    <a href="https://marketplace.visualstudio.com/items?itemName=AbdurRafay.kerneldoc-vscode">
+      <img src="https://vsmarketplacebadges.dev/version/AbdurRafay.kerneldoc-vscode.svg" alt="VS Code Marketplace Version" />
+    </a>
+    <a href="https://github.com/Abdur-Rafay-AR/kerneldoc/actions/workflows/ci.yml">
+      <img src="https://github.com/Abdur-Rafay-AR/kerneldoc/actions/workflows/ci.yml/badge.svg" alt="CI" />
+    </a>
+    <a href="https://www.python.org/downloads/">
+      <img src="https://img.shields.io/badge/python-3.8%2B-blue.svg" alt="Python 3.8+" />
+    </a>
+    <a href="LICENSE">
+      <img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT" />
+    </a>
   </p>
 </div>
+
 
 KernelDoc is a zero-dependency Python CLI and VS Code extension built for junior developers and students tired of cryptic notebook errors like:
 
