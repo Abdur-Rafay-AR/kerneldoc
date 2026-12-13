@@ -147,22 +147,47 @@ export function renderReportHtml(
     }
     h1 { margin: 0; font-size: 1.35rem; }
     .banner {
-      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 14px;
       border-radius: 6px;
-      margin-bottom: 16px;
-      font-weight: 600;
+      margin-bottom: 14px;
+      font-weight: 500;
+      font-size: 0.95rem;
+      border: 1px solid transparent;
       min-width: 0;
       overflow-wrap: anywhere;
     }
-    .status-ok { background: rgba(40, 167, 69, 0.16); border-left: 4px solid #28a745; }
-    .status-warn { background: rgba(255, 193, 7, 0.16); border-left: 4px solid #e0a800; }
-    .status-error { background: rgba(220, 53, 69, 0.16); border-left: 4px solid #dc3545; }
+    .banner::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .status-ok {
+      background: rgba(40, 167, 69, 0.1);
+      border-color: rgba(40, 167, 69, 0.35);
+    }
+    .status-ok::before { background: #3fb950; }
+    .status-warn {
+      background: rgba(224, 168, 0, 0.1);
+      border-color: rgba(224, 168, 0, 0.35);
+    }
+    .status-warn::before { background: #cca700; }
+    .status-error {
+      background: rgba(220, 53, 69, 0.1);
+      border-color: rgba(220, 53, 69, 0.35);
+    }
+    .status-error::before { background: #f14c4c; }
     .meta {
-      background: var(--vscode-sideBar-background, rgba(128,128,128,0.08));
-      padding: 12px 14px;
+      background: var(--vscode-sideBar-background, rgba(128,128,128,0.06));
+      border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.22));
+      padding: 11px 14px;
       border-radius: 6px;
-      margin-bottom: 20px;
-      font-size: 0.92rem;
+      margin-bottom: 18px;
+      font-size: 0.9rem;
       min-width: 0;
       overflow-wrap: anywhere;
     }
@@ -194,16 +219,25 @@ export function renderReportHtml(
       overflow-wrap: anywhere;
     }
     .badge {
-      font-size: 0.72rem;
-      font-weight: 700;
-      padding: 2px 8px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 2px 7px;
       border-radius: 4px;
       letter-spacing: 0.04em;
       flex-shrink: 0;
       margin-top: 2px;
+      border: 1px solid transparent;
     }
-    .badge-error { background: #dc3545; color: #fff; }
-    .badge-warn { background: #e0a800; color: #111; }
+    .badge-error {
+      background: rgba(241, 76, 76, 0.14);
+      border-color: rgba(241, 76, 76, 0.4);
+      color: var(--vscode-errorForeground, #f48771);
+    }
+    .badge-warn {
+      background: rgba(204, 167, 0, 0.14);
+      border-color: rgba(204, 167, 0, 0.4);
+      color: var(--vscode-editorWarning-foreground, #cca700);
+    }
     .explanation {
       margin: 6px 0 10px;
       min-width: 0;
@@ -218,6 +252,7 @@ export function renderReportHtml(
     }
     .fix-box {
       background: var(--vscode-textCodeBlock-background, rgba(0,0,0,0.2));
+      border: 1px solid var(--vscode-panel-border, rgba(128,128,128,0.2));
       padding: 10px 12px;
       border-radius: 6px;
       margin-top: 8px;
@@ -293,18 +328,19 @@ export function renderReportHtml(
     .notice {
       padding: 10px 14px;
       border-radius: 6px;
-      margin-bottom: 16px;
-      font-size: 0.9rem;
+      margin-bottom: 14px;
+      font-size: 0.88rem;
+      border: 1px solid transparent;
       min-width: 0;
       overflow-wrap: anywhere;
     }
     .notice-info {
-      background: rgba(14, 99, 156, 0.16);
-      border-left: 4px solid var(--vscode-textLink-foreground, #3794ff);
+      background: rgba(55, 148, 255, 0.1);
+      border-color: rgba(55, 148, 255, 0.32);
     }
     .notice-warn {
-      background: rgba(255, 193, 7, 0.16);
-      border-left: 4px solid #e0a800;
+      background: rgba(204, 167, 0, 0.1);
+      border-color: rgba(204, 167, 0, 0.35);
     }
   </style>
 </head>
